@@ -1,11 +1,108 @@
 import {
   AcademyLesson,
+  AppView,
   DraftWorkflowStatus,
   PracticeAttempt,
   PracticeExercise,
   TeacherDraft,
 } from '../types/zeela';
 import { SCRIPTED_TUTOR_QA } from '../data/academyFixtures';
+
+export const ROLLOVER_TEST_UTC_ISO = '2026-12-16T22:30:00Z';
+
+export interface GuidedDemoStep {
+  id: string;
+  stepNumber: number;
+  targetView: AppView;
+  scrollToId?: string;
+  titleEn: string;
+  titleUr: string;
+  summaryEn: string;
+  summaryUr: string;
+}
+
+export const GUIDED_DEMO_STEPS: GuidedDemoStep[] = [
+  {
+    id: 'demo-home',
+    stepNumber: 1,
+    targetView: 'academy-home',
+    titleEn: 'Student Home & Synthetic Boundaries',
+    titleUr: 'اسٹوڈنٹ ہوم اور ڈیمو حدود',
+    summaryEn:
+      'Review the offline learner home, persistent "Demo · Sample data" badge, and localized Johannesburg + student timezones.',
+    summaryUr:
+      'اسٹوڈنٹ ہوم پر ڈیمو بیج اور جوہانسبرگ و طالب علم کے مقامی وقت کا موازنہ دیکھیں۔',
+  },
+  {
+    id: 'demo-lesson-replay',
+    stepNumber: 2,
+    targetView: 'lesson',
+    titleEn: 'Lesson & Chart Replay (SAJ-L01)',
+    titleUr: 'سبق اور چارٹ ری پلے',
+    summaryEn:
+      'Step through P1/P2/P3 on XAUUSD, inspect source vs confirmation candles, and toggle 1H to see partial forming bars.',
+    summaryUr:
+      'P1/P2/P3 مراحل دیکھیں، ماخذ بمقابلہ تصدیقی کینڈل چیک کریں اور 1H جزوی کینڈل کا مشاہدہ کریں۔',
+  },
+  {
+    id: 'demo-bar48-practice',
+    stepNumber: 3,
+    targetView: 'practice',
+    titleEn: 'Bar 48 Blind-Marking Practice',
+    titleUr: 'کینڈل 48 بلائنڈ پریکٹس',
+    summaryEn:
+      'Future bars past Bar 48 remain locked until you submit your P3 price estimate and answers.',
+    summaryUr:
+      'جواب جمع کرانے سے پہلے کینڈل 48 کے بعد کی کینڈلز اور کلید چھپی رہتی ہے۔',
+  },
+  {
+    id: 'demo-urdu-tutor',
+    stepNumber: 4,
+    targetView: 'lesson',
+    scrollToId: 'urdu-board-tutor',
+    titleEn: 'Urdu Board Tutor (Captions & Evidence Guardrail)',
+    titleUr: 'اردو بورڈ ٹیوٹر (کیپشنز اور ثبوت کا اصول)',
+    summaryEn:
+      'Play or repeat Urdu RTL captions on the board. Questions without visible chart evidence return "Ask the teacher."',
+    summaryUr:
+      'بورڈ پر اردو کیپشنز چلائیں۔ ثبوت نہ ہونے پر ٹیوٹر نیا اصول بنانے کے بجائے "استاد سے پوچھیں" کہے گا۔',
+  },
+  {
+    id: 'demo-live-classroom',
+    stepNumber: 5,
+    targetView: 'classroom',
+    titleEn: 'Live Classroom (Preview-Only Room & Timezones)',
+    titleUr: 'لائیو کلاس روم (صرف پیش نظارہ اور ٹائم زون)',
+    summaryEn:
+      'Planned for 200+ enrolled students worldwide (tested concurrency & checkout not claimed). Preview Join opens a local demo room.',
+    summaryUr:
+      'دنیا بھر میں 200 سے زائد طلبہ کے لیے منصوبہ بندی (لائیو لنک، ریکارڈنگ اور حاضری ابھی منسلک نہیں)۔',
+  },
+  {
+    id: 'demo-teacher-studio',
+    stepNumber: 6,
+    targetView: 'studio',
+    titleEn: 'Teacher Studio & First-Class Checklist',
+    titleUr: 'ٹیچر اسٹوڈیو اور پہلی کلاس کی چیک لسٹ',
+    summaryEn:
+      'Draft a lesson, preview it as a student, test a midnight date rollover, and review the local Draft → Preview Published flow.',
+    summaryUr:
+      'یہاں سبق کا مسودہ بنائیں، طالب علم کے طور پر دیکھیں اور نصف شب تاریخ کی تبدیلی کا ٹیسٹ کریں۔',
+  },
+];
+
+export function pickSuitableUrduVoice<T extends { lang: string; name: string }>(
+  voices: readonly T[]
+): T | null {
+  if (!voices.length) return null;
+  const urduVoices = voices.filter(
+    (v) => /^ur([-_]|$)/i.test(v.lang) || /\burdu\b/i.test(v.name)
+  );
+  if (!urduVoices.length) return null;
+  return (
+    urduVoices.find((v) => /male/i.test(v.name)) ?? urduVoices[0] ?? null
+  );
+}
 
 export interface FormattedTimeZoneSlot {
   zone: string;
@@ -77,6 +174,7 @@ export interface ClassroomScheduleDisplay {
   southAfrica: FormattedTimeZoneSlot;
   viewer: FormattedTimeZoneSlot;
   sameZone: boolean;
+  crossesCalendarDate: boolean;
 }
 
 export function formatClassroomSchedule(
@@ -91,6 +189,10 @@ export function formatClassroomSchedule(
     southAfrica,
     viewer,
     sameZone: viewerZone === 'Africa/Johannesburg',
+    crossesCalendarDate:
+      southAfrica.dateLabel !== 'Invalid date' &&
+      viewer.dateLabel !== 'Invalid date' &&
+      southAfrica.dateLabel !== viewer.dateLabel,
   };
 }
 

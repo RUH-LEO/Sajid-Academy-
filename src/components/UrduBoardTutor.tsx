@@ -12,7 +12,11 @@ import {
 } from 'lucide-react';
 import { LessonLanguage, TutorStep } from '../types/zeela';
 import { SCRIPTED_TUTOR_QA } from '../data/academyFixtures';
-import { matchTutorResponse, TutorQaResult } from '../utils/academyEngine';
+import {
+  matchTutorResponse,
+  pickSuitableUrduVoice,
+  TutorQaResult,
+} from '../utils/academyEngine';
 
 interface UrduBoardTutorProps {
   steps: TutorStep[];
@@ -40,23 +44,6 @@ const BOARD_NODES: Array<{
   { id: 'PRACTICE', x: 374, y: 112, label: 'Practice' },
 ];
 
-function pickGenericMaleVoice(): SpeechSynthesisVoice | null {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-    return null;
-  }
-  const voices = window.speechSynthesis.getVoices();
-  if (!voices.length) return null;
-  return (
-    voices.find(
-      (v) =>
-        /ur|en/i.test(v.lang) &&
-        /male|david|daniel|george|mark|alex|rishi/i.test(v.name)
-    ) ??
-    voices.find((v) => /en/i.test(v.lang)) ??
-    voices[0]
-  );
-}
-
 export const UrduBoardTutor: React.FC<UrduBoardTutorProps> = ({
   steps,
   activeStepIndex,
@@ -74,9 +61,29 @@ export const UrduBoardTutor: React.FC<UrduBoardTutorProps> = ({
   const [repeatNonce, setRepeatNonce] = useState(0);
   const [qaInput, setQaInput] = useState('');
   const [qaResult, setQaResult] = useState<TutorQaResult | null>(null);
+  const [urduVoiceAvailable, setUrduVoiceAvailable] = useState<boolean>(false);
 
   const safeIndex = Math.max(0, Math.min(steps.length - 1, activeStepIndex));
   const step = steps[safeIndex] ?? steps[0];
+
+  // Detect browser Urdu speech voices only (never fall back to English or impersonate Sajid)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      setUrduVoiceAvailable(false);
+      return;
+    }
+
+    const syncVoices = () => {
+      const voices = window.speechSynthesis.getVoices();
+      setUrduVoiceAvailable(pickSuitableUrduVoice(voices) !== null);
+    };
+
+    syncVoices();
+    window.speechSynthesis.addEventListener?.('voiceschanged', syncVoices);
+    return () => {
+      window.speechSynthesis.removeEventListener?.('voiceschanged', syncVoices);
+    };
+  }, []);
 
   // Auto-mark step visited
   useEffect(() => {
@@ -98,7 +105,7 @@ export const UrduBoardTutor: React.FC<UrduBoardTutorProps> = ({
     return () => window.clearInterval(timer);
   }, [isTutorPlaying, safeIndex, steps.length, onSelectStepIndex]);
 
-  // Optional generic browser speech synthesis preview (default OFF; zero mic / zero external API)
+  // Optional generic browser Urdu speech only if a suitable Urdu voice exists; otherwise keep captions-only
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
       return;
@@ -106,17 +113,19 @@ export const UrduBoardTutor: React.FC<UrduBoardTutorProps> = ({
     window.speechSynthesis.cancel();
     if (!voicePreviewEnabled || !step) return;
 
-    const utterance = new SpeechSynthesisUtterance(step.englishCaption);
-    const voice = pickGenericMaleVoice();
-    if (voice) utterance.voice = voice;
-    utterance.rate = 0.96;
-    utterance.pitch = 0.88;
+    const urduVoice = pickSuitableUrduVoice(window.speechSynthesis.getVoices());
+    if (!urduVoice) return;
+
+    const utterance = new SpeechSynthesisUtterance(step.urduCaption);
+    utterance.voice = urduVoice;
+    utterance.lang = urduVoice.lang || 'ur-PK';
+    utterance.rate = 0.95;
     window.speechSynthesis.speak(utterance);
 
     return () => {
       window.speechSynthesis.cancel();
     };
-  }, [voicePreviewEnabled, step, repeatNonce]);
+  }, [voicePreviewEnabled, step, repeatNonce, urduVoiceAvailable]);
 
   const handleRepeat = () => {
     setRepeatNonce((n) => n + 1);
@@ -139,6 +148,7 @@ export const UrduBoardTutor: React.FC<UrduBoardTutorProps> = ({
 
   return (
     <section
+      id="urdu-board-tutor"
       aria-label="Urdu Board Tutor"
       className="rounded-2xl border border-[var(--zeela-border)] bg-[var(--zeela-surface)] p-4 sm:p-5 shadow-[var(--zeela-shadow)]"
     >
@@ -359,19 +369,28 @@ export const UrduBoardTutor: React.FC<UrduBoardTutorProps> = ({
               </button>
             </div>
 
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/60 px-2.5 py-1.5 text-[11.5px] text-[var(--zeela-text-secondary)]">
+            <label
+              className={`inline-flex items-center gap-2 rounded-lg border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/60 px-2.5 py-1.5 text-[11.5px] text-[var(--zeela-text-secondary)] ${
+                urduVoiceAvailable ? 'cursor-pointer' : 'opacity-80 cursor-not-allowed'
+              }`}
+            >
               <input
                 type="checkbox"
-                checked={voicePreviewEnabled}
+                disabled={!urduVoiceAvailable}
+                checked={urduVoiceAvailable && voicePreviewEnabled}
                 onChange={(e) => onToggleVoicePreview(e.target.checked)}
                 className="h-3.5 w-3.5 accent-[var(--zeela-accent-solid)]"
               />
-              {voicePreviewEnabled ? (
+              {urduVoiceAvailable && voicePreviewEnabled ? (
                 <Volume2 className="h-3.5 w-3.5 text-[var(--zeela-accent)]" />
               ) : (
                 <VolumeX className="h-3.5 w-3.5 text-[var(--zeela-text-muted)]" />
               )}
-              <span>Generic male voice preview (captions default)</span>
+              <span>
+                {urduVoiceAvailable
+                  ? 'Generic Urdu voice preview (captions default · no impersonation)'
+                  : 'Captions only · No Urdu browser voice on this device'}
+              </span>
             </label>
           </div>
         </div>

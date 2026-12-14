@@ -86,12 +86,11 @@ export const LiveClassroomView: React.FC<LiveClassroomViewProps> = ({
         <div className="rounded-2xl border border-[var(--zeela-border)] bg-[var(--zeela-surface)] p-4 text-[12.5px]">
           <div className="flex items-center gap-2 font-semibold text-[var(--zeela-text)]">
             <Users className="h-4 w-4 text-[var(--zeela-gold)]" />
-            <span>Planned Capacity: 200 Enrolled Students</span>
+            <span>Planned for 200+ Enrolled Students Worldwide</span>
           </div>
           <p className="mt-1 text-[var(--zeela-text-secondary)] leading-relaxed">
-            Planning for <strong className="text-[var(--zeela-text)]">200 enrolled cohort seats</strong> is distinct
-            from <strong className="text-[var(--zeela-text)]">200 simultaneous live attendees</strong>. Load-tested
-            concurrency and worldwide checkout are not verified in this preview.
+            Designed around a cohort plan for <strong className="text-[var(--zeela-text)]">200+ enrolled students worldwide</strong>,
+            distinct from simultaneous live attendance. Tested concurrent capacity and worldwide checkout are not claimed or verified in this preview.
           </p>
         </div>
 
@@ -177,8 +176,8 @@ export const LiveClassroomView: React.FC<LiveClassroomViewProps> = ({
                   <dd className="font-mono-tabular text-[var(--zeela-coral)]">Not configured</dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-[var(--zeela-text-secondary)]">Planned Cap</dt>
-                  <dd className="font-mono-tabular text-[var(--zeela-text)]">200 enrolled</dd>
+                  <dt className="text-[var(--zeela-text-secondary)]">Concurrency</dt>
+                  <dd className="font-mono-tabular text-[var(--zeela-text)]">Not tested (200+ enrolled plan)</dd>
                 </div>
               </dl>
             </div>
@@ -241,7 +240,7 @@ export const LiveClassroomView: React.FC<LiveClassroomViewProps> = ({
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--zeela-accent-solid)] px-4 py-2 text-[12.5px] font-semibold text-white whitespace-nowrap shrink-0"
                   >
                     <Video className="h-3.5 w-3.5" />
-                    <span>Preview Join (Demo Room)</span>
+                    <span>Preview Join (Preview-Only Room)</span>
                   </button>
                 </div>
               </div>
@@ -268,10 +267,10 @@ export const LiveClassroomView: React.FC<LiveClassroomViewProps> = ({
 
                 <div className="rounded-xl border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/65 p-3">
                   <div className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[var(--zeela-text-muted)]">
-                    Cohort Enrollment (Demo)
+                    Cohort Plan (Demo · Unverified)
                   </div>
-                  <div className="mt-1 font-mono-tabular text-[13.5px] font-semibold text-[var(--zeela-text)]">
-                    {session.enrolledSeats} / {session.plannedSeatCap} enrolled
+                  <div className="mt-1 font-mono-tabular text-[13px] font-semibold text-[var(--zeela-text)]">
+                    {session.enrolledSeats} demo / planned 200+ enrolled
                   </div>
                 </div>
               </div>

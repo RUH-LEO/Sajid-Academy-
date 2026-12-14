@@ -17,7 +17,7 @@ import {
   AppView,
   ClassroomSession,
 } from '../types/zeela';
-import { formatClassroomSchedule } from '../utils/academyEngine';
+import { GUIDED_DEMO_STEPS, formatClassroomSchedule } from '../utils/academyEngine';
 
 interface StudentHomeViewProps {
   brandName: string;
@@ -26,6 +26,8 @@ interface StudentHomeViewProps {
   nextSession: ClassroomSession;
   onNavigate: (view: AppView) => void;
   onOpenLesson: (lessonId: string) => void;
+  onStartTeacherDemo: () => void;
+  onResumeTeacherDemo: () => void;
 }
 
 export const StudentHomeView: React.FC<StudentHomeViewProps> = ({
@@ -35,7 +37,12 @@ export const StudentHomeView: React.FC<StudentHomeViewProps> = ({
   nextSession,
   onNavigate,
   onOpenLesson,
+  onStartTeacherDemo,
+  onResumeTeacherDemo,
 }) => {
+  const tour = academyState.teacherDemoTour;
+  const canResume =
+    tour.hasStarted && !tour.active && tour.stepIndex < GUIDED_DEMO_STEPS.length;
   const primaryLesson = lessons[0];
   const schedule = formatClassroomSchedule(
     nextSession.startUtcIso,
@@ -91,6 +98,27 @@ export const StudentHomeView: React.FC<StudentHomeViewProps> = ({
           </div>
 
           <div className="lg:col-span-4 flex flex-wrap gap-2.5 lg:justify-end">
+            <button
+              type="button"
+              onClick={canResume ? onResumeTeacherDemo : onStartTeacherDemo}
+              className="inline-flex items-center gap-2 rounded-xl border border-[var(--zeela-gold)]/60 bg-[var(--zeela-gold-soft)] px-4 py-2.5 text-[13px] font-semibold text-[var(--zeela-gold)] transition-opacity hover:opacity-95 whitespace-nowrap shrink-0"
+            >
+              <span>
+                {canResume
+                  ? `Resume teacher demo (Step ${tour.stepIndex + 1}/6)`
+                  : 'Start teacher demo'}
+              </span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+            {canResume && (
+              <button
+                type="button"
+                onClick={onStartTeacherDemo}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)] px-3 py-2.5 text-[12px] font-medium text-[var(--zeela-text-secondary)] hover:text-[var(--zeela-text)] whitespace-nowrap shrink-0"
+              >
+                <span>Restart demo</span>
+              </button>
+            )}
             {primaryLesson && (
               <button
                 type="button"
@@ -225,7 +253,7 @@ export const StudentHomeView: React.FC<StudentHomeViewProps> = ({
               <span>Upcoming Live Classroom (Preview)</span>
             </div>
             <span className="font-mono-tabular text-[11px] text-[var(--zeela-text-secondary)]">
-              {nextSession.enrolledSeats} / {nextSession.plannedSeatCap} enrolled seats
+              Planned for 200+ enrolled worldwide (preview only)
             </span>
           </div>
 

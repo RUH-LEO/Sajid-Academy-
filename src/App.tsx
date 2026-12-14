@@ -56,6 +56,7 @@ import {
   saveAcademyState,
 } from './utils/academyStorage';
 import {
+  GUIDED_DEMO_STEPS,
   canAdvanceDraftStatus,
   draftToPreviewLesson,
 } from './utils/academyEngine';
@@ -77,6 +78,7 @@ import { ProgressView } from './components/ProgressView';
 import { LiveClassroomView } from './components/LiveClassroomView';
 import { TeacherStudioView } from './components/TeacherStudioView';
 import { AdminView } from './components/AdminView';
+import { TeacherDemoGuide } from './components/TeacherDemoGuide';
 
 function shouldSkipIntroFromUrl(): boolean {
   if (typeof window === 'undefined') return false;
@@ -132,12 +134,17 @@ export default function App() {
   const [activityOpen, setActivityOpen] = useState<boolean>(false);
   const [activityTab, setActivityTab] = useState<ActivityTab>('events');
 
+  const [previewDraftId, setPreviewDraftId] = useState<string | null>(null);
+
   const allLessons = useMemo(() => {
-    const publishedDrafts = academyState.teacherDrafts
-      .filter((d) => d.status === 'preview_published')
-      .map((d) => draftToPreviewLesson(d, SYNTHETIC_LESSONS[0]));
-    return [...SYNTHETIC_LESSONS, ...publishedDrafts];
-  }, [academyState.teacherDrafts]);
+    const visibleDrafts = academyState.teacherDrafts.filter(
+      (d) => d.status === 'preview_published' || d.id === previewDraftId
+    );
+    const mapped = visibleDrafts.map((d) =>
+      draftToPreviewLesson(d, SYNTHETIC_LESSONS[0])
+    );
+    return [...SYNTHETIC_LESSONS, ...mapped];
+  }, [academyState.teacherDrafts, previewDraftId]);
 
   const activeLesson =
     allLessons.find((l) => l.id === activeLessonId) ?? allLessons[0];
@@ -497,6 +504,75 @@ export default function App() {
     }));
   };
 
+  const navigateToDemoStep = (stepIndex: number) => {
+    const clamped = Math.max(
+      0,
+      Math.min(GUIDED_DEMO_STEPS.length - 1, stepIndex)
+    );
+    const step = GUIDED_DEMO_STEPS[clamped];
+    setIsPlaying(false);
+    setActiveView(step.targetView);
+    if (step.targetView === 'lesson' || step.targetView === 'practice') {
+      setActiveLessonId(SYNTHETIC_LESSONS[0].id);
+    }
+    setAcademyState((prev) => ({
+      ...prev,
+      teacherDemoTour: {
+        active: true,
+        stepIndex: clamped,
+        hasStarted: true,
+        completedStepIndices: prev.teacherDemoTour.completedStepIndices.includes(
+          clamped
+        )
+          ? prev.teacherDemoTour.completedStepIndices
+          : [...prev.teacherDemoTour.completedStepIndices, clamped],
+      },
+    }));
+
+    if (step.scrollToId && typeof window !== 'undefined') {
+      window.setTimeout(() => {
+        document
+          .getElementById(step.scrollToId!)
+          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 90);
+    } else if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  };
+
+  const handleStartTeacherDemo = () => {
+    navigateToDemoStep(0);
+  };
+
+  const handleResumeTeacherDemo = () => {
+    navigateToDemoStep(academyState.teacherDemoTour.stepIndex);
+  };
+
+  const handleExitTeacherDemo = () => {
+    setAcademyState((prev) => ({
+      ...prev,
+      teacherDemoTour: {
+        ...prev.teacherDemoTour,
+        active: false,
+      },
+    }));
+  };
+
+  const handlePreviewDraftAsStudent = (draft: TeacherDraft) => {
+    setPreviewDraftId(draft.id);
+    setActiveLessonId(`preview-${draft.id}`);
+    setAcademyState((prev) => ({
+      ...prev,
+      role: 'student',
+      checklistAck: {
+        ...prev.checklistAck,
+        'studio-previewed': true,
+      },
+    }));
+    setIsPlaying(false);
+    setActiveView('lesson');
+  };
+
   return (
     <div className="min-h-[100dvh] bg-[var(--zeela-bg)] text-[var(--zeela-text)]">
       {showIntro && (
@@ -547,6 +623,21 @@ export default function App() {
         />
 
         <main id="main-content" className="min-w-0 flex-1">
+          <TeacherDemoGuide
+            tour={academyState.teacherDemoTour}
+            onSelectStep={navigateToDemoStep}
+            onNext={() =>
+              navigateToDemoStep(academyState.teacherDemoTour.stepIndex + 1)
+            }
+            onPrev={() =>
+              navigateToDemoStep(academyState.teacherDemoTour.stepIndex - 1)
+            }
+            onSkip={() =>
+              navigateToDemoStep(academyState.teacherDemoTour.stepIndex + 1)
+            }
+            onExit={handleExitTeacherDemo}
+          />
+
           {activeView === 'academy-home' && (
             <StudentHomeView
               brandName={preferences.brandName}
@@ -555,6 +646,8 @@ export default function App() {
               nextSession={CLASSROOM_SESSIONS[0]}
               onNavigate={handleSelectView}
               onOpenLesson={handleOpenLesson}
+              onStartTeacherDemo={handleStartTeacherDemo}
+              onResumeTeacherDemo={handleResumeTeacherDemo}
             />
           )}
 
@@ -649,8 +742,18 @@ export default function App() {
           {activeView === 'studio' && (
             <TeacherStudioView
               drafts={academyState.teacherDrafts}
+              viewerTimeZoneOverride={academyState.viewerTimeZoneOverride}
+              checklistAck={academyState.checklistAck}
               onUpdateDraft={handleUpdateTeacherDraft}
               onTransitionDraftStatus={handleTransitionDraftStatus}
+              onChangeTimeZoneOverride={(tz) =>
+                setAcademyState((prev) => ({
+                  ...prev,
+                  viewerTimeZoneOverride: tz,
+                }))
+              }
+              onToggleChecklistAck={handleToggleChecklistGate}
+              onPreviewAsStudent={handlePreviewDraftAsStudent}
               onOpenCourseLibrary={() => handleSelectView('courses')}
             />
           )}

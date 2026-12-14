@@ -24,6 +24,12 @@ export function createInitialAcademyState(): AcademyDemoState {
     })),
     approvalHistory: INITIAL_APPROVAL_HISTORY.map((a) => ({ ...a })),
     checklistAck: {},
+    teacherDemoTour: {
+      active: false,
+      stepIndex: 0,
+      hasStarted: false,
+      completedStepIndices: [],
+    },
   };
 }
 
@@ -67,6 +73,23 @@ export function loadAcademyState(): AcademyDemoState {
       classroomRsvpIds: Array.isArray(parsed.classroomRsvpIds)
         ? parsed.classroomRsvpIds
         : initial.classroomRsvpIds,
+      teacherDemoTour:
+        parsed.teacherDemoTour &&
+        typeof parsed.teacherDemoTour === 'object'
+          ? {
+              active: Boolean(parsed.teacherDemoTour.active),
+              stepIndex:
+                typeof parsed.teacherDemoTour.stepIndex === 'number'
+                  ? parsed.teacherDemoTour.stepIndex
+                  : 0,
+              hasStarted: Boolean(parsed.teacherDemoTour.hasStarted),
+              completedStepIndices: Array.isArray(
+                parsed.teacherDemoTour.completedStepIndices
+              )
+                ? parsed.teacherDemoTour.completedStepIndices
+                : [],
+            }
+          : initial.teacherDemoTour,
     };
   } catch {
     return initial;

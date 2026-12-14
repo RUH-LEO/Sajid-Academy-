@@ -213,11 +213,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
             <div className="flex items-center gap-2">
               <Mail className="h-4 w-4 text-[var(--zeela-gold)]" />
               <h2 className="font-editorial text-xl font-medium text-[var(--zeela-text)]">
-                Invite-Preview Screen
+                Invite-Preview Screen (Preview-Only)
               </h2>
             </div>
             <span className="font-mono-tabular text-[10.5px] text-[var(--zeela-coral)]">
-              Email not configured
+              Preview-only · Email not configured
             </span>
           </div>
 

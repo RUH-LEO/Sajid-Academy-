@@ -6,12 +6,15 @@ import {
   SYNTHETIC_LESSONS,
 } from '../data/academyFixtures';
 import {
+  GUIDED_DEMO_STEPS,
+  ROLLOVER_TEST_UTC_ISO,
   canAdvanceDraftStatus,
   draftToPreviewLesson,
   formatClassroomSchedule,
   getExerciseVisibleContext,
   gradeBlindExercise,
   matchTutorResponse,
+  pickSuitableUrduVoice,
   validateTeacherDraft,
 } from './academyEngine';
 
@@ -21,6 +24,7 @@ test('classroom schedule stores UTC and formats Africa/Johannesburg plus viewer 
   assert.equal(karachi.southAfrica.timeLabel, '18:00');
   assert.equal(karachi.viewer.timeLabel, '21:00');
   assert.equal(karachi.sameZone, false);
+  assert.equal(karachi.crossesCalendarDate, false);
 
   const jhb = formatClassroomSchedule(utc, 'Africa/Johannesburg');
   assert.equal(jhb.southAfrica.timeLabel, '18:00');
@@ -29,6 +33,40 @@ test('classroom schedule stores UTC and formats Africa/Johannesburg plus viewer 
 
   const london = formatClassroomSchedule(utc, 'Europe/London');
   assert.equal(london.viewer.timeLabel, '16:00');
+});
+
+test('date rollover test handles midnight boundary between South Africa and North America/Europe', () => {
+  const rollover = formatClassroomSchedule(ROLLOVER_TEST_UTC_ISO, 'America/Toronto');
+  assert.equal(rollover.southAfrica.dateLabel, '17 Dec 2026');
+  assert.equal(rollover.southAfrica.timeLabel, '00:30');
+  assert.equal(rollover.viewer.dateLabel, '16 Dec 2026');
+  assert.equal(rollover.viewer.timeLabel, '17:30');
+  assert.equal(rollover.crossesCalendarDate, true);
+});
+
+test('pickSuitableUrduVoice uses Urdu voices only and never falls back to English', () => {
+  assert.equal(
+    pickSuitableUrduVoice([
+      { lang: 'en-US', name: 'David' },
+      { lang: 'en-GB', name: 'Daniel' },
+    ]),
+    null
+  );
+
+  const picked = pickSuitableUrduVoice([
+    { lang: 'en-US', name: 'Alex' },
+    { lang: 'ur-PK', name: 'Urdu Male Voice' },
+  ]);
+  assert.equal(picked?.lang, 'ur-PK');
+});
+
+test('guided teacher demo covers all 6 steps including Home, Replay, Bar 48, Urdu Tutor, Classroom, Studio', () => {
+  assert.equal(GUIDED_DEMO_STEPS.length, 6);
+  assert.deepEqual(
+    GUIDED_DEMO_STEPS.map((s) => s.targetView),
+    ['academy-home', 'lesson', 'practice', 'lesson', 'classroom', 'studio']
+  );
+  assert.equal(GUIDED_DEMO_STEPS[3].scrollToId, 'urdu-board-tutor');
 });
 
 test('blind-marking exercise strictly enforces cutoff and locks answer key until submission', () => {

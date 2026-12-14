@@ -374,6 +374,13 @@ export interface CohortStudent {
   enrollmentType: 'Demo sample';
 }
 
+export interface TeacherDemoTourState {
+  active: boolean;
+  stepIndex: number;
+  hasStarted: boolean;
+  completedStepIndices: number[];
+}
+
 export interface AcademyDemoState {
   role: AcademyRole;
   completedTutorStepIds: string[];
@@ -386,5 +393,6 @@ export interface AcademyDemoState {
   teacherDrafts: TeacherDraft[];
   approvalHistory: ApprovalLogEntry[];
   checklistAck: Record<string, boolean>;
+  teacherDemoTour: TeacherDemoTourState;
 }
 

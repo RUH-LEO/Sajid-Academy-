@@ -241,9 +241,9 @@ export const BRAND_CONFIG: BrandConfig = {
 };
 
 export const FONT_STACKS = {
-  serif: '"Newsreader", Georgia, "Times New Roman", serif',
-  sans: '"DM Sans", -apple-system, BlinkMacSystemFont, sans-serif',
-  mono: '"IBM Plex Mono", ui-monospace, SFMono-Regular, monospace',
+  serif: 'Georgia, "Palatino Linotype", "Book Antiqua", Palatino, "Times New Roman", serif',
+  sans: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans Arabic", "Noto Naskh Arabic", Arial, system-ui, sans-serif',
+  mono: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
 } as const;
 
 export function isLightTheme(theme: ThemeMode): boolean {

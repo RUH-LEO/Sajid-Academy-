@@ -2,8 +2,11 @@ import React, { useState } from 'react';
 import {
   AlertCircle,
   BookOpenCheck,
+  CalendarClock,
   CheckCircle2,
+  Eye,
   FileWarning,
+  Globe2,
   Lock,
   Send,
   ShieldCheck,
@@ -14,7 +17,9 @@ import {
   LessonLanguage,
   TeacherDraft,
 } from '../types/zeela';
+import { COMMON_STUDENT_TIMEZONES } from '../data/academyFixtures';
 import {
+  ROLLOVER_TEST_UTC_ISO,
   canAdvanceDraftStatus,
   formatClassroomSchedule,
   validateTeacherDraft,
@@ -22,11 +27,16 @@ import {
 
 interface TeacherStudioViewProps {
   drafts: TeacherDraft[];
+  viewerTimeZoneOverride: string | 'auto';
+  checklistAck: Record<string, boolean>;
   onUpdateDraft: (draftId: string, patch: Partial<TeacherDraft>) => void;
   onTransitionDraftStatus: (
     draftId: string,
     nextStatus: DraftWorkflowStatus
   ) => { ok: boolean; reason?: string };
+  onChangeTimeZoneOverride: (tz: string | 'auto') => void;
+  onToggleChecklistAck: (key: string) => void;
+  onPreviewAsStudent: (draft: TeacherDraft) => void;
   onOpenCourseLibrary: () => void;
 }
 
@@ -34,13 +44,18 @@ const WORKFLOW_STEPS: Array<{ id: DraftWorkflowStatus; label: string }> = [
   { id: 'draft', label: '1. Draft' },
   { id: 'review', label: '2. Review' },
   { id: 'approved', label: '3. Approved' },
-  { id: 'preview_published', label: '4. Preview Published' },
+  { id: 'preview_published', label: '4. Preview Published (Local)' },
 ];
 
 export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
   drafts,
+  viewerTimeZoneOverride,
+  checklistAck,
   onUpdateDraft,
   onTransitionDraftStatus,
+  onChangeTimeZoneOverride,
+  onToggleChecklistAck,
+  onPreviewAsStudent,
   onOpenCourseLibrary,
 }) => {
   const draft = drafts[0];
@@ -52,7 +67,15 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
   if (!draft) return null;
 
   const validationErrors = validateTeacherDraft(draft);
-  const schedule = formatClassroomSchedule(draft.scheduleUtcIso, 'auto');
+  const schedule = formatClassroomSchedule(
+    draft.scheduleUtcIso,
+    viewerTimeZoneOverride
+  );
+
+  const isDraftValid = validationErrors.length === 0;
+  const isStep1Done = Boolean(checklistAck['studio-drafted']) || draft.status !== 'draft';
+  const isStep2Done = Boolean(checklistAck['studio-previewed']) || draft.status === 'preview_published';
+  const isStep3Done = Boolean(checklistAck['studio-scheduled']) || schedule.crossesCalendarDate;
 
   const handleTransition = (nextStatus: DraftWorkflowStatus) => {
     const check = canAdvanceDraftStatus(draft, nextStatus);
@@ -69,12 +92,30 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
         kind: 'ok',
         text:
           nextStatus === 'preview_published'
-            ? 'Preview published locally to Course Library (browser-only; no live push).'
+            ? 'Preview published locally to Course Library (preview-only; no live push).'
             : `Draft moved to ${nextStatus.replace('_', ' ')} and logged in Admin Approval History.`,
       });
     } else if (res.reason) {
       setFeedback({ kind: 'error', text: res.reason });
     }
+  };
+
+  const handleRunRolloverTest = () => {
+    onUpdateDraft(draft.id, { scheduleUtcIso: ROLLOVER_TEST_UTC_ISO });
+    const zaCheck = formatClassroomSchedule(
+      ROLLOVER_TEST_UTC_ISO,
+      viewerTimeZoneOverride
+    );
+    if (!zaCheck.crossesCalendarDate) {
+      onChangeTimeZoneOverride('America/Toronto');
+    }
+    if (!checklistAck['studio-scheduled']) {
+      onToggleChecklistAck('studio-scheduled');
+    }
+    setFeedback({
+      kind: 'ok',
+      text: 'Loaded 2026-12-16T22:30:00Z date-rollover test (17 Dec in South Africa vs 16 Dec in North America/London).',
+    });
   };
 
   return (
@@ -83,25 +124,35 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
       <div className="flex flex-col gap-3 border-b border-[var(--zeela-border)] pb-6 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="font-mono-tabular text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--zeela-gold)]">
-            Teacher Studio · Offline Local Drafts Only
+            Teacher Studio · Preview-Only Local Publishing
           </p>
           <h1 className="mt-1 font-editorial text-3xl font-medium text-[var(--zeela-text)] text-balance">
             Lesson Authoring &amp; Preview Publication
           </h1>
           <p className="mt-1 max-w-2xl text-[14px] text-[var(--zeela-text-secondary)]">
-            Edit fictional preview lesson metadata, verify permission sign-offs, and step through{' '}
-            <strong className="text-[var(--zeela-text)]">Draft → Review → Approved → Preview Published</strong>{' '}
-            locally without uploading media or pushing to any external server.
+            Edit synthetic lesson metadata, test{' '}
+            <strong className="text-[var(--zeela-text)]">Draft → Review → Approved → Preview Published</strong>,
+            and preview as a student. Joining, invitations, and publishing are preview-only; planned for 200+ enrolled students worldwide (concurrency and checkout untested).
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenCourseLibrary}
-          className="inline-flex items-center gap-2 self-start md:self-auto rounded-xl border border-[var(--zeela-border-strong)] bg-[var(--zeela-surface-elevated)] px-3.5 py-2 text-[12.5px] font-semibold text-[var(--zeela-text)] hover:border-[var(--zeela-accent)] whitespace-nowrap shrink-0"
-        >
-          <span>Check Course Library</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+          <button
+            type="button"
+            onClick={() => onPreviewAsStudent(draft)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--zeela-accent-solid)] px-3.5 py-2 text-[12.5px] font-semibold text-white whitespace-nowrap shrink-0"
+          >
+            <Eye className="h-3.5 w-3.5" />
+            <span>Preview as Student (Preview-Only)</span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenCourseLibrary}
+            className="inline-flex items-center gap-2 rounded-xl border border-[var(--zeela-border-strong)] bg-[var(--zeela-surface-elevated)] px-3.5 py-2 text-[12.5px] font-semibold text-[var(--zeela-text)] hover:border-[var(--zeela-accent)] whitespace-nowrap shrink-0"
+          >
+            <span>Check Course Library</span>
+          </button>
+        </div>
       </div>
 
       {/* Workflow Status Strip */}
@@ -313,25 +364,68 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
               </div>
 
               <div>
-                <label
-                  htmlFor="draft-schedule-utc"
-                  className="block text-[12px] font-semibold text-[var(--zeela-text)]"
-                >
-                  Class Schedule (UTC ISO Timestamp)
-                </label>
-                <input
-                  id="draft-schedule-utc"
-                  type="text"
-                  value={draft.scheduleUtcIso}
-                  onChange={(e) =>
-                    onUpdateDraft(draft.id, { scheduleUtcIso: e.target.value })
-                  }
-                  className="mt-1 w-full rounded-xl border border-[var(--zeela-border-strong)] bg-[var(--zeela-surface-elevated)]/60 px-3 py-2 font-mono-tabular text-[13px] text-[var(--zeela-text)] focus:border-[var(--zeela-accent)] focus:outline-none"
-                />
-                <div className="mt-1 font-mono-tabular text-[11px] text-[var(--zeela-text-secondary)]">
-                  Africa/Johannesburg: {schedule.southAfrica.fullLabel} · Your TZ:{' '}
-                  {schedule.viewer.fullLabel}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="draft-schedule-utc"
+                    className="block text-[12px] font-semibold text-[var(--zeela-text)]"
+                  >
+                    Class Schedule (UTC ISO Timestamp · Preview-Only)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleRunRolloverTest}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--zeela-gold)]/50 bg-[var(--zeela-gold-soft)] px-2.5 py-1 font-mono-tabular text-[11px] font-semibold text-[var(--zeela-gold)] hover:opacity-90"
+                  >
+                    <CalendarClock className="h-3 w-3" />
+                    <span>Test Midnight Date Rollover (22:30 UTC)</span>
+                  </button>
                 </div>
+
+                <div className="mt-1.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <input
+                    id="draft-schedule-utc"
+                    type="text"
+                    value={draft.scheduleUtcIso}
+                    onChange={(e) =>
+                      onUpdateDraft(draft.id, { scheduleUtcIso: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-[var(--zeela-border-strong)] bg-[var(--zeela-surface-elevated)]/60 px-3 py-2 font-mono-tabular text-[13px] text-[var(--zeela-text)] focus:border-[var(--zeela-accent)] focus:outline-none"
+                  />
+                  <div className="flex items-center gap-2">
+                    <Globe2 className="h-4 w-4 shrink-0 text-[var(--zeela-accent)]" />
+                    <select
+                      aria-label="Preview viewer local timezone"
+                      value={viewerTimeZoneOverride}
+                      onChange={(e) => onChangeTimeZoneOverride(e.target.value)}
+                      className="w-full rounded-xl border border-[var(--zeela-border-strong)] bg-[var(--zeela-surface-elevated)]/60 px-2.5 py-2 text-[12px] text-[var(--zeela-text)] focus:border-[var(--zeela-accent)] focus:outline-none"
+                    >
+                      <option value="auto">Auto-detect viewer TZ</option>
+                      {COMMON_STUDENT_TIMEZONES.map((tz) => (
+                        <option key={tz.zone} value={tz.zone}>
+                          {tz.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 font-mono-tabular text-[11.5px]">
+                  <div className="rounded-lg border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/50 px-2.5 py-1.5 text-[var(--zeela-text)]">
+                    South Africa (SAST): {schedule.southAfrica.fullLabel}
+                  </div>
+                  <div className="rounded-lg border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/50 px-2.5 py-1.5 text-[var(--zeela-accent)]">
+                    Viewer ({schedule.viewer.zone}): {schedule.viewer.fullLabel}
+                  </div>
+                </div>
+
+                {schedule.crossesCalendarDate && (
+                  <div
+                    role="status"
+                    className="mt-1.5 rounded-lg border border-[var(--zeela-gold)]/50 bg-[var(--zeela-gold-soft)] px-2.5 py-1.5 font-mono-tabular text-[11px] font-semibold text-[var(--zeela-gold)]"
+                  >
+                    Date rollover confirmed: South Africa is {schedule.southAfrica.dateLabel} while viewer local is {schedule.viewer.dateLabel}.
+                  </div>
+                )}
               </div>
 
               <div>
@@ -523,77 +617,153 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
           </section>
         </div>
 
-        {/* Right: One-Page How to Run Your First Class Guide */}
+        {/* Right: Usable Interactive First-Class Checklist */}
         <aside className="lg:col-span-5">
           <section className="rounded-2xl border border-[var(--zeela-border)] bg-[var(--zeela-surface)] p-5 shadow-[var(--zeela-shadow)]">
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--zeela-gold)]">
-              <BookOpenCheck className="h-4 w-4" />
-              <span>One-Page Instructor Quickstart</span>
+            <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--zeela-gold)]">
+              <span className="inline-flex items-center gap-2">
+                <BookOpenCheck className="h-4 w-4" />
+                <span>Usable First-Class Checklist</span>
+              </span>
+              <span className="font-mono-tabular text-[10.5px] text-[var(--zeela-text-muted)]">
+                Preview-only actions
+              </span>
             </div>
             <h2 className="mt-1.5 font-editorial text-2xl font-medium text-[var(--zeela-text)]">
               How to run your first class
             </h2>
             <p className="mt-1 text-[12.5px] text-[var(--zeela-text-secondary)]">
-              A 5-step walkthrough for Sajid to test this offline preview before wiring live accounts or video.
+              Test drafting, student previewing, and UTC/SAST scheduling locally. Joining, invitations, and publishing remain preview-only.
             </p>
 
             <ol className="mt-4 space-y-3 text-[12.5px] text-[var(--zeela-text-secondary)]">
-              <li className="rounded-xl border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/50 p-3">
-                <div className="font-semibold text-[var(--zeela-text)]">
-                  1. Set your cutoff &amp; confirm UTC → SAST schedule
+              <li className="rounded-xl border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/50 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="flex cursor-pointer items-center gap-2 font-semibold text-[var(--zeela-text)]">
+                    <input
+                      type="checkbox"
+                      checked={isStep1Done}
+                      onChange={() => onToggleChecklistAck('studio-drafted')}
+                      className="accent-[var(--zeela-accent-solid)]"
+                    />
+                    <span>1. Draft a lesson</span>
+                  </label>
+                  <span
+                    className="font-mono-tabular text-[10.5px]"
+                    style={{
+                      color: isDraftValid ? 'var(--zeela-mint)' : 'var(--zeela-coral)',
+                    }}
+                  >
+                    {isDraftValid ? 'Draft valid' : 'Needs fields'}
+                  </span>
                 </div>
-                <p className="mt-0.5">
-                  Choose the 15m replay cutoff bar and enter your UTC class time. Verify both
-                  Africa/Johannesburg and student local times in Live Classroom.
+                <p className="mt-1">
+                  Customize the title, summary, or cutoff bar on the left, then submit through local Review → Approved → Preview Published.
                 </p>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      document.getElementById('draft-title')?.focus();
+                      if (!checklistAck['studio-drafted']) {
+                        onToggleChecklistAck('studio-drafted');
+                      }
+                    }}
+                    className="rounded-lg border border-[var(--zeela-border-strong)] bg-[var(--zeela-surface)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--zeela-text)] hover:border-[var(--zeela-accent)]"
+                  >
+                    Focus Draft Form
+                  </button>
+                  {draft.status === 'draft' && (
+                    <button
+                      type="button"
+                      onClick={() => handleTransition('review')}
+                      className="rounded-lg bg-[var(--zeela-accent-solid)] px-2.5 py-1 text-[11.5px] font-semibold text-white"
+                    >
+                      Move to Review
+                    </button>
+                  )}
+                </div>
               </li>
 
-              <li className="rounded-xl border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/50 p-3">
-                <div className="font-semibold text-[var(--zeela-text)]">
-                  2. Walk students through Lesson &amp; Replay
+              <li className="rounded-xl border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/50 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="flex cursor-pointer items-center gap-2 font-semibold text-[var(--zeela-text)]">
+                    <input
+                      type="checkbox"
+                      checked={isStep2Done}
+                      onChange={() => onToggleChecklistAck('studio-previewed')}
+                      className="accent-[var(--zeela-accent-solid)]"
+                    />
+                    <span>2. Preview it as a student</span>
+                  </label>
+                  <span className="font-mono-tabular text-[10.5px] text-[var(--zeela-text-muted)]">
+                    Preview-only
+                  </span>
                 </div>
-                <p className="mt-0.5">
-                  Use the Urdu Board Tutor for P1 Sweep → P2 Body-Close MSS → P3 Retest. Toggle 1H
-                  to point out why an unfinished H1 candle is marked partial and never confirmed.
+                <p className="mt-1">
+                  Launch this draft directly inside Lesson &amp; Replay with the Urdu Board Tutor and non-spoiler H1 partial bar indicator.
                 </p>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onPreviewAsStudent(draft)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--zeela-accent-solid)] px-2.5 py-1 text-[11.5px] font-semibold text-white"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    <span>Preview as Student</span>
+                  </button>
+                </div>
               </li>
 
-              <li className="rounded-xl border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/50 p-3">
-                <div className="font-semibold text-[var(--zeela-text)]">
-                  3. Run the Blind-Marking Practice at Bar 48
+              <li className="rounded-xl border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/50 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="flex cursor-pointer items-center gap-2 font-semibold text-[var(--zeela-text)]">
+                    <input
+                      type="checkbox"
+                      checked={isStep3Done}
+                      onChange={() => onToggleChecklistAck('studio-scheduled')}
+                      className="accent-[var(--zeela-accent-solid)]"
+                    />
+                    <span>3. Schedule a sample class &amp; rollover test</span>
+                  </label>
+                  <span className="font-mono-tabular text-[10.5px] text-[var(--zeela-gold)]">
+                    {schedule.crossesCalendarDate ? 'Rollover active' : 'UTC → SAST'}
+                  </span>
                 </div>
-                <p className="mt-0.5">
-                  Have students mark P3 before submitting so future bars stay hidden. Remind them
-                  that missing chart evidence triggers &ldquo;Ask the teacher,&rdquo; never an invented rule.
+                <p className="mt-1">
+                  Test late-evening UTC timestamps so Johannesburg crosses midnight cleanly into the next day relative to international viewers.
                 </p>
-              </li>
-
-              <li className="rounded-xl border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/50 p-3">
-                <div className="font-semibold text-[var(--zeela-text)]">
-                  4. Review permission checks &amp; publish locally
+                <div className="mt-2 rounded-lg border border-[var(--zeela-border)] bg-[var(--zeela-surface)] p-2 font-mono-tabular text-[11px]">
+                  <div className="text-[var(--zeela-text)]">
+                    South Africa: {schedule.southAfrica.fullLabel}
+                  </div>
+                  <div className="mt-0.5 text-[var(--zeela-accent)]">
+                    Viewer ({schedule.viewer.zone}): {schedule.viewer.fullLabel}
+                  </div>
                 </div>
-                <p className="mt-0.5">
-                  Tick all three sign-offs (Media, Chart Data, Voice) to move a draft from Review →
-                  Approved → Preview Published inside this browser.
-                </p>
-              </li>
-
-              <li className="rounded-xl border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/50 p-3">
-                <div className="font-semibold text-[var(--zeela-text)]">
-                  5. Decide production gates before student launch
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={handleRunRolloverTest}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--zeela-gold)]/55 bg-[var(--zeela-gold-soft)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--zeela-gold)]"
+                  >
+                    <CalendarClock className="h-3.5 w-3.5" />
+                    <span>Run Date Rollover Test</span>
+                  </button>
                 </div>
-                <p className="mt-0.5">
-                  Open Admin to inspect the readiness checklist—authentication, server answer-key gating,
-                  private media storage, Meet/Zoom integration, payment eligibility, and 200-seat load testing.
-                </p>
               </li>
             </ol>
 
-            <div className="mt-4 flex items-start gap-2 rounded-xl border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/40 p-3 text-[11.5px] text-[var(--zeela-text-secondary)]">
-              <FileWarning className="mt-0.5 h-4 w-4 shrink-0 text-[var(--zeela-gold)]" />
-              <span>
-                Sample rulebook items remain labeled <strong>Sample · Not approved</strong> until Sajid writes and signs off on the confirmed curriculum.
-              </span>
+            <div className="mt-4 space-y-2 rounded-xl border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/40 p-3 text-[11.5px] text-[var(--zeela-text-secondary)]">
+              <div className="flex items-start gap-2">
+                <FileWarning className="mt-0.5 h-4 w-4 shrink-0 text-[var(--zeela-gold)]" />
+                <span>
+                  Sample rulebook items remain labeled <strong>Sample · Not approved</strong>. Joining, invitations, and publishing in this offline copy are <strong>preview-only</strong>.
+                </span>
+              </div>
+              <p className="pl-6">
+                Planned for <strong>200+ enrolled students worldwide</strong>; tested concurrent attendance capacity and worldwide checkout are not claimed or verified yet.
+              </p>
             </div>
           </section>
         </aside>
