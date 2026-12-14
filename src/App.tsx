@@ -5,6 +5,7 @@ import {
   DEMO_COHORT_ROSTER,
   SYNTHETIC_EXERCISES,
   SYNTHETIC_LESSONS,
+  TWIN_CHART_PAIRS,
 } from './data/academyFixtures';
 import {
   AcademyDemoState,
@@ -12,6 +13,7 @@ import {
   ActivityTab,
   AppNotification,
   AppView,
+  CalibrationQueueItem,
   ChartDrawing,
   ChartLayoutMode,
   DisplayPreset,
@@ -21,9 +23,11 @@ import {
   LayerKey,
   LayerVisibility,
   PracticeAttempt,
+  TeacherCalibrationReview,
   TeacherDraft,
   ThemeMode,
   Timeframe,
+  TwinLabSubmission,
   ZeelaPreferences,
 } from './types/zeela';
 import {
@@ -55,6 +59,7 @@ import {
 } from './utils/academyStorage';
 import {
   GUIDED_DEMO_STEPS,
+  applyTeacherCalibrationReview,
   canAdvanceDraftStatus,
   draftToPreviewLesson,
 } from './utils/academyEngine';
@@ -421,6 +426,55 @@ export default function App() {
     }));
   };
 
+  const handleSaveTwinSubmission = (submission: TwinLabSubmission) => {
+    setAcademyState((prev) => ({
+      ...prev,
+      twinLabSubmissions: {
+        ...prev.twinLabSubmissions,
+        [submission.pairId]: submission,
+      },
+    }));
+  };
+
+  const handleResetTwinSubmission = (pairId: string) => {
+    setAcademyState((prev) => {
+      const nextSubs = { ...prev.twinLabSubmissions };
+      delete nextSubs[pairId];
+      return {
+        ...prev,
+        twinLabSubmissions: nextSubs,
+      };
+    });
+  };
+
+  const handleChallengeToCalibration = (item: CalibrationQueueItem) => {
+    setAcademyState((prev) => ({
+      ...prev,
+      calibrationQueue: [item, ...prev.calibrationQueue],
+    }));
+  };
+
+  const handleReviewCalibrationItem = (
+    itemId: string,
+    review: {
+      decision: TeacherCalibrationReview['decision'];
+      noteEn: string;
+      noteUr?: string;
+    }
+  ) => {
+    setAcademyState((prev) => ({
+      ...prev,
+      calibrationQueue: prev.calibrationQueue.map((item) =>
+        item.id === itemId
+          ? applyTeacherCalibrationReview(item, {
+              ...review,
+              reviewerLabel: 'Sajid (Teacher Demo Review)',
+            })
+          : item
+      ),
+    }));
+  };
+
   const handleToggleClassroomRsvp = (sessionId: string) => {
     setAcademyState((prev) => {
       const exists = prev.classroomRsvpIds.includes(sessionId);
@@ -693,6 +747,12 @@ export default function App() {
               onOpenProgress={() => handleSelectView('progress')}
               onOpenRulebook={() => handleSelectView('rulebook')}
               onOpenJournal={() => handleSelectView('journal')}
+              twinPairs={TWIN_CHART_PAIRS}
+              twinSubmissions={academyState.twinLabSubmissions}
+              calibrationQueue={academyState.calibrationQueue}
+              onSaveTwinSubmission={handleSaveTwinSubmission}
+              onResetTwinSubmission={handleResetTwinSubmission}
+              onChallengeToCalibration={handleChallengeToCalibration}
             />
           )}
 
@@ -727,6 +787,7 @@ export default function App() {
               drafts={academyState.teacherDrafts}
               viewerTimeZoneOverride={academyState.viewerTimeZoneOverride}
               checklistAck={academyState.checklistAck}
+              calibrationQueue={academyState.calibrationQueue}
               onUpdateDraft={handleUpdateTeacherDraft}
               onTransitionDraftStatus={handleTransitionDraftStatus}
               onChangeTimeZoneOverride={(tz) =>
@@ -738,6 +799,7 @@ export default function App() {
               onToggleChecklistAck={handleToggleChecklistGate}
               onPreviewAsStudent={handlePreviewDraftAsStudent}
               onOpenCourseLibrary={() => handleSelectView('courses')}
+              onReviewCalibrationItem={handleReviewCalibrationItem}
             />
           )}
 

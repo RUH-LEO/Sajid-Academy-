@@ -81,6 +81,7 @@ interface ZeelaCandlestickChartProps {
   maxAllowed15mIndex?: number;
   cutoffNotice?: string;
   studentMode?: boolean;
+  onQuickChartMark?: (pt: ChartDrawingPoint) => void;
 }
 
 interface ViewWindow {
@@ -139,6 +140,7 @@ export const ZeelaCandlestickChart: React.FC<ZeelaCandlestickChartProps> = ({
   maxAllowed15mIndex,
   cutoffNotice,
   studentMode = false,
+  onQuickChartMark,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -983,7 +985,11 @@ export const ZeelaCandlestickChart: React.FC<ZeelaCandlestickChartProps> = ({
         ctx.font = `500 10px ${FONT_STACKS.mono}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'bottom';
-        ctx.fillText(`LVL ${formatPrice(d.p1.price)}`, padLeft + 6, y1 - 3);
+        ctx.fillText(
+          d.label ? `${d.label} · ${formatPrice(d.p1.price)}` : `LVL ${formatPrice(d.p1.price)}`,
+          padLeft + 6,
+          y1 - 3
+        );
       } else if (d.tool === 'trendline' && d.p2) {
         const x2 = tfIdxToX(d.p2.tfIndex);
         const y2 = priceToY(d.p2.price);
@@ -1284,6 +1290,14 @@ export const ZeelaCandlestickChart: React.FC<ZeelaCandlestickChartProps> = ({
           });
           setDraftDrawingPoint(null);
           onSelectTool?.('cursor');
+          return;
+        }
+      }
+
+      if (onQuickChartMark) {
+        const pt = coordsToChartPoint(x, y);
+        if (pt) {
+          onQuickChartMark(pt);
           return;
         }
       }

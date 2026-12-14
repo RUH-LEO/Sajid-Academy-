@@ -8,13 +8,17 @@ import {
   FileWarning,
   Globe2,
   Lock,
+  MessageSquareWarning,
+  Scale,
   Send,
   ShieldCheck,
   UploadCloud,
 } from 'lucide-react';
 import {
+  CalibrationQueueItem,
   DraftWorkflowStatus,
   LessonLanguage,
+  TeacherCalibrationReview,
   TeacherDraft,
 } from '../types/zeela';
 import { COMMON_STUDENT_TIMEZONES } from '../data/academyFixtures';
@@ -29,6 +33,7 @@ interface TeacherStudioViewProps {
   drafts: TeacherDraft[];
   viewerTimeZoneOverride: string | 'auto';
   checklistAck: Record<string, boolean>;
+  calibrationQueue: CalibrationQueueItem[];
   onUpdateDraft: (draftId: string, patch: Partial<TeacherDraft>) => void;
   onTransitionDraftStatus: (
     draftId: string,
@@ -38,6 +43,14 @@ interface TeacherStudioViewProps {
   onToggleChecklistAck: (key: string) => void;
   onPreviewAsStudent: (draft: TeacherDraft) => void;
   onOpenCourseLibrary: () => void;
+  onReviewCalibrationItem: (
+    itemId: string,
+    review: {
+      decision: TeacherCalibrationReview['decision'];
+      noteEn: string;
+      noteUr?: string;
+    }
+  ) => void;
 }
 
 const WORKFLOW_STEPS: Array<{ id: DraftWorkflowStatus; label: string }> = [
@@ -51,20 +64,38 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
   drafts,
   viewerTimeZoneOverride,
   checklistAck,
+  calibrationQueue,
   onUpdateDraft,
   onTransitionDraftStatus,
   onChangeTimeZoneOverride,
   onToggleChecklistAck,
   onPreviewAsStudent,
   onOpenCourseLibrary,
+  onReviewCalibrationItem,
 }) => {
   const draft = drafts[0];
   const [feedback, setFeedback] = useState<{
     kind: 'ok' | 'error';
     text: string;
   } | null>(null);
+  const [reviewDecisionDrafts, setReviewDecisionDrafts] = useState<
+    Record<string, TeacherCalibrationReview['decision']>
+  >({});
+  const [reviewNoteEnDrafts, setReviewNoteEnDrafts] = useState<
+    Record<string, string>
+  >({});
+  const [reviewNoteUrDrafts, setReviewNoteUrDrafts] = useState<
+    Record<string, string>
+  >({});
+  const [editingReviewIds, setEditingReviewIds] = useState<
+    Record<string, boolean>
+  >({});
 
   if (!draft) return null;
+
+  const pendingCalibrationCount = calibrationQueue.filter(
+    (item) => item.teacherReview === null
+  ).length;
 
   const validationErrors = validateTeacherDraft(draft);
   const schedule = formatClassroomSchedule(
@@ -137,6 +168,20 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+          <button
+            type="button"
+            onClick={() =>
+              document
+                .getElementById('calibration-queue')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--zeela-gold)]/55 bg-[var(--zeela-gold-soft)] px-3.5 py-2 text-[12.5px] font-semibold text-[var(--zeela-gold)] whitespace-nowrap shrink-0"
+          >
+            <Scale className="h-3.5 w-3.5" />
+            <span>
+              Calibration Queue ({pendingCalibrationCount} pending)
+            </span>
+          </button>
           <button
             type="button"
             onClick={() => onPreviewAsStudent(draft)}
@@ -768,6 +813,380 @@ export const TeacherStudioView: React.FC<TeacherStudioViewProps> = ({
           </section>
         </aside>
       </div>
+
+      {/* Calibration Queue: Challenged & Unresolved Markings */}
+      <section
+        id="calibration-queue"
+        aria-label="Teacher Calibration Queue"
+        className="mt-8 rounded-2xl border border-[var(--zeela-border)] bg-[var(--zeela-surface)] p-5 shadow-[var(--zeela-shadow)]"
+      >
+        <div className="flex flex-col gap-3 border-b border-[var(--zeela-border)] pb-4 md:flex-row md:items-end md:justify-between">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--zeela-gold)]/50 bg-[var(--zeela-gold-soft)] px-2.5 py-0.5 font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.11em] text-[var(--zeela-gold)]">
+                <Scale className="h-3.5 w-3.5" />
+                <span>Calibration Queue</span>
+              </span>
+              <span className="font-mono-tabular text-[11px] text-[var(--zeela-text-muted)]">
+                {pendingCalibrationCount} pending · {calibrationQueue.length} total
+              </span>
+            </div>
+            <h2 className="mt-1.5 font-editorial text-2xl font-medium text-[var(--zeela-text)]">
+              Challenged &amp; Unresolved Twin Chart Interpretations
+            </h2>
+            <p className="mt-1 text-[13px] text-[var(--zeela-text-secondary)]">
+              Inspect the frozen pair snapshot, student marking, app sample answer, and original rubric. Accept a valid alternative or explain the correction—the original rubric stays preserved separately and AI never edits or approves rules automatically.
+            </p>
+          </div>
+        </div>
+
+        {calibrationQueue.length === 0 ? (
+          <p className="mt-4 text-[13px] text-[var(--zeela-text-muted)]">
+            No challenged markings yet. Students can escalate or challenge any pair from Practice → Advanced Lab.
+          </p>
+        ) : (
+          <div className="mt-5 space-y-5">
+            {calibrationQueue.map((item) => {
+              const review = item.teacherReview;
+              const isEditing = review === null || Boolean(editingReviewIds[item.id]);
+              const selectedDecision =
+                reviewDecisionDrafts[item.id] ??
+                review?.decision ??
+                'accepted_alternative';
+              const noteEnValue =
+                reviewNoteEnDrafts[item.id] ?? review?.noteEn ?? '';
+              const noteUrValue =
+                reviewNoteUrDrafts[item.id] ?? review?.noteUr ?? '';
+
+              return (
+                <article
+                  key={item.id}
+                  data-testid={`calibration-item-${item.id}`}
+                  className="rounded-2xl border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/40 p-4 sm:p-5 space-y-4"
+                >
+                  {/* Item Top Bar */}
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono-tabular text-[11px] font-semibold text-[var(--zeela-gold)]">
+                          {item.pairCode} · Frozen Bar {item.frozenSnapshot.decisionBarNumber} ({item.frozenSnapshot.timeframe})
+                        </span>
+                        <span className="rounded border border-[var(--zeela-coral)]/45 bg-[var(--zeela-coral)]/10 px-2 py-0.5 font-mono-tabular text-[10.5px] font-semibold text-[var(--zeela-coral)]">
+                          {item.originalRubric.statusLabel}
+                        </span>
+                      </div>
+                      <h3 className="mt-1 text-[15px] font-semibold text-[var(--zeela-text)]">
+                        {item.pairTitleEn}
+                      </h3>
+                      <div
+                        dir="rtl"
+                        lang="ur"
+                        className="text-right text-[12.5px] text-[var(--zeela-text-secondary)]"
+                      >
+                        {item.pairTitleUr}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className="rounded-lg border px-2.5 py-1 font-mono-tabular text-[11px] font-semibold"
+                        style={{
+                          borderColor: review
+                            ? 'var(--zeela-mint)'
+                            : 'var(--zeela-gold)',
+                          color: review
+                            ? 'var(--zeela-mint)'
+                            : 'var(--zeela-gold)',
+                        }}
+                      >
+                        {review
+                          ? review.decision === 'accepted_alternative'
+                            ? 'Reviewed · Accepted Alternative'
+                            : 'Reviewed · Explained Correction'
+                          : 'Pending Teacher Review'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Frozen Snapshot Readout */}
+                  <div className="rounded-xl border border-[var(--zeela-border)] bg-[var(--zeela-surface)] p-3 text-[12px]">
+                    <div className="font-mono-tabular text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[var(--zeela-text-muted)]">
+                      Frozen Chart Snapshot (Target Chart {item.frozenSnapshot.targetChart})
+                    </div>
+                    <p className="mt-1 text-[var(--zeela-text-secondary)]">
+                      {item.frozenSnapshot.controlledFeatureEn}
+                    </p>
+                    <div className="mt-2 grid grid-cols-1 gap-2 font-mono-tabular text-[11px] sm:grid-cols-2">
+                      <div className="rounded-lg border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/60 px-2.5 py-1.5 text-[var(--zeela-text)]">
+                        Chart A Bar {item.frozenSnapshot.decisionBarNumber}: O{' '}
+                        {item.frozenSnapshot.chartADecidingCandle.open.toFixed(2)} · H{' '}
+                        {item.frozenSnapshot.chartADecidingCandle.high.toFixed(2)} · L{' '}
+                        {item.frozenSnapshot.chartADecidingCandle.low.toFixed(2)} · C{' '}
+                        {item.frozenSnapshot.chartADecidingCandle.close.toFixed(2)}
+                      </div>
+                      <div className="rounded-lg border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/60 px-2.5 py-1.5 text-[var(--zeela-text)]">
+                        Chart B Bar {item.frozenSnapshot.decisionBarNumber}: O{' '}
+                        {item.frozenSnapshot.chartBDecidingCandle.open.toFixed(2)} · H{' '}
+                        {item.frozenSnapshot.chartBDecidingCandle.high.toFixed(2)} · L{' '}
+                        {item.frozenSnapshot.chartBDecidingCandle.low.toFixed(2)} · C{' '}
+                        {item.frozenSnapshot.chartBDecidingCandle.close.toFixed(2)}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Student Marking vs App Sample Answer */}
+                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                    <div className="rounded-xl border border-[var(--zeela-border)] bg-[var(--zeela-surface)] p-3.5 text-[12px]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[var(--zeela-text)]">
+                          Student Marking · {item.studentMarking.studentDisplayName}
+                        </span>
+                        {item.studentMarking.markedAsUnresolved && (
+                          <span className="rounded bg-[var(--zeela-gold-soft)] px-2 py-0.5 font-mono-tabular text-[10px] font-semibold text-[var(--zeela-gold)]">
+                            Unresolved · Not scored wrong
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-1.5 font-mono-tabular text-[11.5px] text-[var(--zeela-text-secondary)]">
+                        Verdict: <strong className="text-[var(--zeela-text)]">{item.studentMarking.verdict}</strong> · Bar{' '}
+                        {item.studentMarking.decidingBarNumber} · Marked Level:{' '}
+                        {item.studentMarking.markedPrice !== null
+                          ? item.studentMarking.markedPrice.toFixed(2)
+                          : 'None'}
+                      </div>
+                      <p className="mt-1.5 text-[var(--zeela-text)]">
+                        &ldquo;{item.studentMarking.explanation}&rdquo;
+                      </p>
+                      <div className="mt-2 rounded-lg border border-[var(--zeela-gold)]/35 bg-[var(--zeela-gold-soft)]/35 p-2 text-[11.5px] text-[var(--zeela-text-secondary)]">
+                        <span className="font-semibold text-[var(--zeela-gold)]">Challenge note: </span>
+                        {item.studentMarking.challengeReason}
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-[var(--zeela-border)] bg-[var(--zeela-surface)] p-3.5 text-[12px]">
+                      <div className="font-semibold text-[var(--zeela-text)]">
+                        App Sample Answer (Target Chart {item.appSampleAnswer.targetChart})
+                      </div>
+                      <div className="mt-1.5 font-mono-tabular text-[11.5px] text-[var(--zeela-text-secondary)]">
+                        Sample Verdict: <strong className="text-[var(--zeela-mint)]">{item.appSampleAnswer.verdict}</strong> · Bar{' '}
+                        {item.appSampleAnswer.decidingBarNumber} · Zone:{' '}
+                        {item.appSampleAnswer.targetPriceLabel}
+                      </div>
+                      <p className="mt-1.5 text-[var(--zeela-text-secondary)]">
+                        {item.appSampleAnswer.explanationEn}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Separate Original Rubric vs Teacher Review */}
+                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                    {/* Original Rubric (Immutable) */}
+                    <div
+                      data-testid={`original-rubric-${item.id}`}
+                      className="rounded-xl border border-[var(--zeela-border)] bg-[var(--zeela-surface)] p-3.5 text-[12px]"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-[var(--zeela-text)]">
+                          Original Rubric (Preserved Verbatim)
+                        </span>
+                        <span className="font-mono-tabular text-[10.5px] text-[var(--zeela-gold)]">
+                          {item.originalRubric.version} · {item.originalRubric.statusLabel}
+                        </span>
+                      </div>
+                      <div className="mt-1 text-[11.5px] font-medium text-[var(--zeela-text-secondary)]">
+                        {item.originalRubric.title}
+                      </div>
+                      <ul className="mt-2 list-disc space-y-1 pl-4 text-[11.5px] text-[var(--zeela-text-secondary)]">
+                        {item.originalRubric.criteriaEn.map((c, idx) => (
+                          <li key={idx}>{c}</li>
+                        ))}
+                      </ul>
+                      <ul
+                        dir="rtl"
+                        lang="ur"
+                        className="mt-2 space-y-1 text-right text-[12px] text-[var(--zeela-text-muted)]"
+                      >
+                        {item.originalRubric.criteriaUr.map((c, idx) => (
+                          <li key={idx}>{c}</li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    {/* Sajid's Separate Teacher Review */}
+                    <div
+                      data-testid={`teacher-review-${item.id}`}
+                      className="rounded-xl border border-[var(--zeela-accent)]/40 bg-[var(--zeela-surface)] p-3.5 text-[12px]"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--zeela-text)]">
+                          <MessageSquareWarning className="h-3.5 w-3.5 text-[var(--zeela-gold)]" />
+                          <span>Sajid&apos;s Separate Calibration Review</span>
+                        </span>
+                        <span className="font-mono-tabular text-[10px] text-[var(--zeela-text-muted)]">
+                          AI auto-rule edits: Disabled
+                        </span>
+                      </div>
+
+                      {!isEditing && review ? (
+                        <div className="mt-2.5 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="rounded-md border border-[var(--zeela-mint)]/50 bg-[var(--zeela-mint)]/10 px-2 py-0.5 font-mono-tabular text-[11px] font-semibold text-[var(--zeela-mint)]">
+                              {review.decision === 'accepted_alternative'
+                                ? 'Accepted Valid Alternative'
+                                : 'Explained Correction'}
+                            </span>
+                            <span className="font-mono-tabular text-[10.5px] text-[var(--zeela-text-muted)]">
+                              {review.reviewerLabel} · Original rubric unchanged
+                            </span>
+                          </div>
+                          <p className="text-[12.5px] text-[var(--zeela-text)]">
+                            {review.noteEn}
+                          </p>
+                          {review.noteUr && (
+                            <p
+                              dir="rtl"
+                              lang="ur"
+                              className="text-right text-[13px] text-[var(--zeela-text-secondary)]"
+                            >
+                              {review.noteUr}
+                            </p>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingReviewIds((prev) => ({
+                                ...prev,
+                                [item.id]: true,
+                              }))
+                            }
+                            className="rounded-lg border border-[var(--zeela-border)] px-2.5 py-1 text-[11px] font-semibold text-[var(--zeela-text-secondary)] hover:text-[var(--zeela-text)]"
+                          >
+                            Edit Separate Review Note
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="mt-2.5 space-y-2.5">
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <button
+                              type="button"
+                              aria-pressed={selectedDecision === 'accepted_alternative'}
+                              onClick={() =>
+                                setReviewDecisionDrafts((prev) => ({
+                                  ...prev,
+                                  [item.id]: 'accepted_alternative',
+                                }))
+                              }
+                              className={`rounded-lg border px-2.5 py-1.5 text-[11.5px] font-semibold ${
+                                selectedDecision === 'accepted_alternative'
+                                  ? 'border-[var(--zeela-mint)] bg-[var(--zeela-mint)]/15 text-[var(--zeela-mint)]'
+                                  : 'border-[var(--zeela-border)] text-[var(--zeela-text-secondary)]'
+                              }`}
+                            >
+                              Accept Valid Alternative
+                            </button>
+                            <button
+                              type="button"
+                              aria-pressed={selectedDecision === 'explained_correction'}
+                              onClick={() =>
+                                setReviewDecisionDrafts((prev) => ({
+                                  ...prev,
+                                  [item.id]: 'explained_correction',
+                                }))
+                              }
+                              className={`rounded-lg border px-2.5 py-1.5 text-[11.5px] font-semibold ${
+                                selectedDecision === 'explained_correction'
+                                  ? 'border-[var(--zeela-gold)] bg-[var(--zeela-gold-soft)] text-[var(--zeela-gold)]'
+                                  : 'border-[var(--zeela-border)] text-[var(--zeela-text-secondary)]'
+                              }`}
+                            >
+                              Explain Correction
+                            </button>
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor={`review-en-${item.id}`}
+                              className="block text-[11px] font-semibold text-[var(--zeela-text-secondary)]"
+                            >
+                              Teacher Review Explanation (English)
+                            </label>
+                            <textarea
+                              id={`review-en-${item.id}`}
+                              rows={2}
+                              value={noteEnValue}
+                              onChange={(e) =>
+                                setReviewNoteEnDrafts((prev) => ({
+                                  ...prev,
+                                  [item.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="Explain why the student's alternative is valid or why the original sample rule applies..."
+                              className="mt-1 w-full rounded-lg border border-[var(--zeela-border-strong)] bg-[var(--zeela-surface-elevated)]/60 px-2.5 py-1.5 text-[12px] text-[var(--zeela-text)] focus:border-[var(--zeela-accent)] focus:outline-none"
+                            />
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor={`review-ur-${item.id}`}
+                              className="block text-[11px] font-semibold text-[var(--zeela-text-secondary)]"
+                            >
+                              Optional Urdu Note (اردو وضاحت)
+                            </label>
+                            <textarea
+                              id={`review-ur-${item.id}`}
+                              dir="rtl"
+                              lang="ur"
+                              rows={2}
+                              value={noteUrValue}
+                              onChange={(e) =>
+                                setReviewNoteUrDrafts((prev) => ({
+                                  ...prev,
+                                  [item.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="اختیاری اردو وضاحت لکھیں..."
+                              className="mt-1 w-full rounded-lg border border-[var(--zeela-border-strong)] bg-[var(--zeela-surface-elevated)]/60 px-2.5 py-1.5 text-right text-[12.5px] text-[var(--zeela-text)] focus:border-[var(--zeela-accent)] focus:outline-none"
+                            />
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[10.5px] text-[var(--zeela-text-muted)]">
+                              Saved separately; original {item.originalRubric.version} stays intact.
+                            </span>
+                            <button
+                              type="button"
+                              disabled={noteEnValue.trim().length < 4}
+                              onClick={() => {
+                                onReviewCalibrationItem(item.id, {
+                                  decision: selectedDecision,
+                                  noteEn: noteEnValue,
+                                  noteUr: noteUrValue,
+                                });
+                                setEditingReviewIds((prev) => ({
+                                  ...prev,
+                                  [item.id]: false,
+                                }));
+                                setFeedback({
+                                  kind: 'ok',
+                                  text: `Saved separate teacher calibration review for ${item.pairCode}. Original rubric (${item.originalRubric.version}) preserved verbatim.`,
+                                });
+                              }}
+                              className="rounded-lg bg-[var(--zeela-accent-solid)] px-3 py-1.5 text-[11.5px] font-semibold text-white disabled:opacity-45"
+                            >
+                              Save Separate Teacher Review
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 };
+

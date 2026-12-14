@@ -4,15 +4,20 @@ import {
   INITIAL_TEACHER_DRAFTS,
   SYNTHETIC_EXERCISES,
   SYNTHETIC_LESSONS,
+  TWIN_CHART_PAIRS,
 } from '../data/academyFixtures';
 import {
   GUIDED_DEMO_STEPS,
   ROLLOVER_TEST_UTC_ISO,
+  applyTeacherCalibrationReview,
   canAdvanceDraftStatus,
+  createCalibrationItem,
   draftToPreviewLesson,
   formatClassroomSchedule,
   getExerciseVisibleContext,
+  getTwinPairVisibleContext,
   gradeBlindExercise,
+  gradeTwinChartSubmission,
   matchTutorResponse,
   pickSuitableUrduVoice,
   validateTeacherDraft,
@@ -147,3 +152,91 @@ test('Teacher Studio enforces workflow steps and media/data/voice permission che
   assert.equal(previewLesson.isTeacherPublishedPreview, true);
   assert.equal(previewLesson.statusLabel, 'Teacher Preview Draft · Local Only');
 });
+
+test('Twin Chart Lab defines 3 controlled pairs, includes Wait, and hides future candles & answers before submission', () => {
+  assert.equal(TWIN_CHART_PAIRS.length, 3);
+  assert.ok(TWIN_CHART_PAIRS.some((p) => p.sampleAnswer.verdict === 'Wait'));
+
+  for (const pair of TWIN_CHART_PAIRS) {
+    assert.equal(pair.originalRubric.statusLabel, 'Sample · Not approved');
+
+    // Only the deciding candle differs between Chart A and Chart B up to cutoff
+    const preCtx = getTwinPairVisibleContext(pair, false);
+    assert.equal(preCtx.cutoffEnforced, true);
+    assert.equal(preCtx.answerUnlocked, false);
+    assert.equal(preCtx.sampleAnswer, null);
+    assert.equal(preCtx.visibleA.candles.length, pair.decisionBarIndex + 1);
+    assert.equal(preCtx.visibleB.candles.length, pair.decisionBarIndex + 1);
+
+    for (let i = 0; i < pair.decisionBarIndex; i++) {
+      assert.deepEqual(preCtx.visibleA.candles[i], preCtx.visibleB.candles[i]);
+    }
+    assert.notDeepEqual(
+      preCtx.visibleA.candles[pair.decisionBarIndex],
+      preCtx.visibleB.candles[pair.decisionBarIndex]
+    );
+  }
+});
+
+test('Twin Chart Lab grades Wait correctly and sends unresolved interpretations to Sajid without scoring wrong', () => {
+  const waitPair = TWIN_CHART_PAIRS.find((p) => p.sampleAnswer.verdict === 'Wait')!;
+  const waitPass = gradeTwinChartSubmission(waitPair, {
+    verdict: 'Wait',
+    decidingBarIndex: waitPair.decisionBarIndex,
+    markedPrice: 2649.8,
+    explanation: 'Bar 27 wick swept above 2649.80 and closed inside without MSS displacement yet.',
+    submittedAtMs: 1700000001000,
+  });
+
+  assert.equal(waitPass.status, 'graded');
+  assert.equal(waitPass.verdictMatched, true);
+  assert.equal(waitPass.candleMatched, true);
+  assert.equal(waitPass.priceMarkedInZone, true);
+  assert.equal(waitPass.reasoningMatched, true);
+
+  const unresolved = gradeTwinChartSubmission(waitPair, {
+    verdict: 'Confirmed',
+    decidingBarIndex: waitPair.decisionBarIndex,
+    markedPrice: 2651.9,
+    explanation: 'Unclear whether strong upper wick rejection already confirms reversal.',
+    unresolvedEscalation: true,
+    submittedAtMs: 1700000002000,
+  });
+  assert.equal(unresolved.status, 'unresolved_sent_to_sajid');
+  assert.match(unresolved.reasoningSummaryEn, /not scored wrong/i);
+});
+
+test('Calibration Queue preserves original rubric verbatim when teacher records a separate review', () => {
+  const pair = TWIN_CHART_PAIRS[0];
+  const sub = gradeTwinChartSubmission(pair, {
+    verdict: 'Confirmed',
+    decidingBarIndex: pair.decisionBarIndex,
+    markedPrice: 2651.9,
+    explanation: 'Challenging sample answer with sweep rejection reading.',
+    unresolvedEscalation: true,
+    submittedAtMs: 1700000003000,
+  });
+
+  const calItem = createCalibrationItem(
+    pair,
+    sub,
+    'Strong rejection wick might qualify on higher timeframe.',
+    'Amina K. (Demo)',
+    '2026-12-13T18:00:00Z'
+  );
+  const originalSnapshot = JSON.parse(JSON.stringify(calItem.originalRubric));
+
+  const reviewed = applyTeacherCalibrationReview(calItem, {
+    decision: 'explained_correction',
+    noteEn: 'Wait for a 15m MSS body close before treating the sweep wick as confirmed.',
+    noteUr: 'مخالف 15 منٹ باڈی کلوز کا انتظار کریں۔',
+    reviewerLabel: 'Sajid (Teacher Demo Review)',
+    reviewedAtUtc: '2026-12-13T18:10:00Z',
+  });
+
+  assert.deepEqual(reviewed.originalRubric, originalSnapshot);
+  assert.equal(reviewed.originalRubric.version, 'v0.1-sample-not-approved');
+  assert.equal(reviewed.teacherReview?.decision, 'explained_correction');
+  assert.equal(reviewed.teacherReview?.rubricModifiedAutomatically, false);
+});
+

@@ -1,6 +1,7 @@
 import { AcademyDemoState } from '../types/zeela';
 import {
   INITIAL_APPROVAL_HISTORY,
+  INITIAL_CALIBRATION_QUEUE,
   INITIAL_TEACHER_DRAFTS,
 } from '../data/academyFixtures';
 
@@ -30,6 +31,23 @@ export function createInitialAcademyState(): AcademyDemoState {
       hasStarted: false,
       completedStepIndices: [],
     },
+    twinLabSubmissions: {},
+    calibrationQueue: INITIAL_CALIBRATION_QUEUE.map((item) => ({
+      ...item,
+      frozenSnapshot: {
+        ...item.frozenSnapshot,
+        chartADecidingCandle: { ...item.frozenSnapshot.chartADecidingCandle },
+        chartBDecidingCandle: { ...item.frozenSnapshot.chartBDecidingCandle },
+      },
+      studentMarking: { ...item.studentMarking },
+      appSampleAnswer: { ...item.appSampleAnswer },
+      originalRubric: {
+        ...item.originalRubric,
+        criteriaEn: [...item.originalRubric.criteriaEn],
+        criteriaUr: [...item.originalRubric.criteriaUr],
+      },
+      teacherReview: item.teacherReview ? { ...item.teacherReview } : null,
+    })),
   };
 }
 
@@ -73,6 +91,13 @@ export function loadAcademyState(): AcademyDemoState {
       classroomRsvpIds: Array.isArray(parsed.classroomRsvpIds)
         ? parsed.classroomRsvpIds
         : initial.classroomRsvpIds,
+      twinLabSubmissions:
+        parsed.twinLabSubmissions && typeof parsed.twinLabSubmissions === 'object'
+          ? parsed.twinLabSubmissions
+          : initial.twinLabSubmissions,
+      calibrationQueue: Array.isArray(parsed.calibrationQueue)
+        ? parsed.calibrationQueue
+        : initial.calibrationQueue,
       teacherDemoTour:
         parsed.teacherDemoTour &&
         typeof parsed.teacherDemoTour === 'object'

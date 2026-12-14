@@ -1,12 +1,19 @@
 import {
   AcademyLesson,
   AppView,
+  CalibrationQueueItem,
   DraftWorkflowStatus,
   PracticeAttempt,
   PracticeExercise,
+  TeacherCalibrationReview,
   TeacherDraft,
+  TwinChartPair,
+  TwinChartSampleAnswer,
+  TwinLabSubmission,
+  TwinVerdict,
 } from '../types/zeela';
 import { SCRIPTED_TUTOR_QA } from '../data/academyFixtures';
+import { getVisibleStudyState, VisibleStudyState } from './replayEngine';
 
 export const ROLLOVER_TEST_UTC_ISO = '2026-12-16T22:30:00Z';
 
@@ -423,3 +430,218 @@ export function draftToPreviewLesson(
     }).`,
   };
 }
+
+export interface TwinPairVisibleContext {
+  effectiveCursor15m: number;
+  cutoffEnforced: boolean;
+  answerUnlocked: boolean;
+  visibleA: VisibleStudyState;
+  visibleB: VisibleStudyState;
+  sampleAnswer: TwinChartSampleAnswer | null;
+}
+
+/**
+ * Strictly freezes both Chart A and Chart B at `pair.decisionBarIndex` until submission.
+ * Future candles beyond the decision bar and `sampleAnswer` remain null/withheld before submit.
+ */
+export function getTwinPairVisibleContext(
+  pair: TwinChartPair,
+  submitted: boolean
+): TwinPairVisibleContext {
+  const effectiveCursor15m = pair.decisionBarIndex;
+  const visibleA = getVisibleStudyState(
+    pair.chartA.study,
+    pair.timeframe,
+    effectiveCursor15m
+  );
+  const visibleB = getVisibleStudyState(
+    pair.chartB.study,
+    pair.timeframe,
+    effectiveCursor15m
+  );
+
+  return {
+    effectiveCursor15m,
+    cutoffEnforced: !submitted,
+    answerUnlocked: submitted,
+    visibleA,
+    visibleB,
+    sampleAnswer: submitted ? pair.sampleAnswer : null,
+  };
+}
+
+export interface GradeTwinLabInput {
+  verdict: TwinVerdict;
+  decidingBarIndex: number;
+  markedPrice: number | null;
+  explanation: string;
+  unresolvedEscalation?: boolean;
+  submittedAtMs?: number;
+}
+
+/**
+ * Grades chart structure reasoning only (never hypothetical profit or PnL).
+ * Any unresolved/escalated interpretation is routed to Sajid rather than marked wrong.
+ */
+export function gradeTwinChartSubmission(
+  pair: TwinChartPair,
+  input: GradeTwinLabInput
+): TwinLabSubmission {
+  const submittedAtMs = input.submittedAtMs ?? Date.now();
+  const cleanExp = input.explanation.trim();
+  const lowerExp = cleanExp.toLowerCase();
+
+  const verdictMatched = input.verdict === pair.sampleAnswer.verdict;
+  const candleMatched =
+    input.decidingBarIndex === pair.sampleAnswer.decidingBarIndex;
+  const priceMarkedInZone =
+    input.markedPrice !== null &&
+    Number.isFinite(input.markedPrice) &&
+    input.markedPrice >= pair.sampleAnswer.targetPriceRange.minPrice &&
+    input.markedPrice <= pair.sampleAnswer.targetPriceRange.maxPrice;
+
+  const reasoningMatched =
+    cleanExp.length >= 12 &&
+    pair.sampleAnswer.reasoningKeywords.some((kw) => lowerExp.includes(kw));
+
+  if (input.unresolvedEscalation) {
+    return {
+      id: `twin-sub-${submittedAtMs}`,
+      pairId: pair.id,
+      submittedAtMs,
+      verdict: input.verdict,
+      decidingBarIndex: input.decidingBarIndex,
+      markedPrice: input.markedPrice,
+      explanation: cleanExp,
+      status: 'unresolved_sent_to_sajid',
+      verdictMatched,
+      candleMatched,
+      priceMarkedInZone,
+      reasoningMatched,
+      reasoningSummaryEn:
+        'Sent to Sajid in Calibration Queue as an unresolved interpretation (not scored wrong).',
+      reasoningSummaryUr:
+        'غیر حتمی تشریح کے طور پر ساجد کی کیلیبریشن قطار میں بھیج دیا گیا (اسے غلط نمبر نہیں دیا گیا)۔',
+    };
+  }
+
+  return {
+    id: `twin-sub-${submittedAtMs}`,
+    pairId: pair.id,
+    submittedAtMs,
+    verdict: input.verdict,
+    decidingBarIndex: input.decidingBarIndex,
+    markedPrice: input.markedPrice,
+    explanation: cleanExp,
+    status: 'graded',
+    verdictMatched,
+    candleMatched,
+    priceMarkedInZone,
+    reasoningMatched,
+    reasoningSummaryEn: verdictMatched
+      ? `Chart reasoning matched the sample verdict (${pair.sampleAnswer.verdict}) at Bar ${
+          pair.sampleAnswer.decidingBarIndex + 1
+        }.`
+      : `Your verdict (${input.verdict}) differs from the sample key (${pair.sampleAnswer.verdict}). You can challenge this in Teacher Studio without penalty.`,
+    reasoningSummaryUr: verdictMatched
+      ? `آپ کا چارٹ استدلال نمونہ جواب (${pair.sampleAnswer.verdict}) سے مطابقت رکھتا ہے۔`
+      : `آپ کا فیصلہ (${input.verdict}) نمونہ جواب (${pair.sampleAnswer.verdict}) سے مختلف ہے۔ آپ اسے استاد کے پاس نظرثانی کے لیے بھیج سکتے ہیں۔`,
+  };
+}
+
+export function createCalibrationItem(
+  pair: TwinChartPair,
+  submission: TwinLabSubmission,
+  challengeReason: string,
+  studentDisplayName = 'Student (Demo Preview)',
+  createdAtUtc = new Date().toISOString()
+): CalibrationQueueItem {
+  const cA = pair.chartA.study.candles15m[pair.decisionBarIndex];
+  const cB = pair.chartB.study.candles15m[pair.decisionBarIndex];
+
+  return {
+    id: `cal-${Date.now()}-${Math.round(Math.random() * 1000)}`,
+    createdAtUtc,
+    pairId: pair.id,
+    pairCode: pair.code,
+    pairTitleEn: pair.titleEn,
+    pairTitleUr: pair.titleUr,
+    frozenSnapshot: {
+      timeframe: pair.timeframe,
+      decisionBarIndex: pair.decisionBarIndex,
+      decisionBarNumber: pair.decisionBarIndex + 1,
+      controlledFeatureEn: pair.controlledFeatureEn,
+      targetChart: pair.sampleAnswer.targetChart,
+      chartADecidingCandle: {
+        open: cA.open,
+        high: cA.high,
+        low: cA.low,
+        close: cA.close,
+      },
+      chartBDecidingCandle: {
+        open: cB.open,
+        high: cB.high,
+        low: cB.low,
+        close: cB.close,
+      },
+    },
+    studentMarking: {
+      studentDisplayName,
+      verdict: submission.verdict,
+      decidingBarNumber: submission.decidingBarIndex + 1,
+      markedPrice: submission.markedPrice,
+      explanation: submission.explanation,
+      challengeReason: challengeReason.trim(),
+      markedAsUnresolved: submission.status === 'unresolved_sent_to_sajid',
+    },
+    appSampleAnswer: {
+      targetChart: pair.sampleAnswer.targetChart,
+      verdict: pair.sampleAnswer.verdict,
+      decidingBarNumber: pair.sampleAnswer.decidingBarIndex + 1,
+      targetPriceLabel: pair.sampleAnswer.targetPriceRange.label,
+      explanationEn: pair.sampleAnswer.explanationEn,
+    },
+    // Deep copy of original rubric so teacher calibration reviews never mutate or overwrite it
+    originalRubric: {
+      version: pair.originalRubric.version,
+      statusLabel: pair.originalRubric.statusLabel,
+      title: pair.originalRubric.title,
+      criteriaEn: [...pair.originalRubric.criteriaEn],
+      criteriaUr: [...pair.originalRubric.criteriaUr],
+    },
+    teacherReview: null,
+  };
+}
+
+/**
+ * Records Sajid's calibration review separately while keeping `originalRubric` verbatim and untouched.
+ * AI never edits or approves rules automatically (`rubricModifiedAutomatically: false`).
+ */
+export function applyTeacherCalibrationReview(
+  item: CalibrationQueueItem,
+  review: {
+    decision: TeacherCalibrationReview['decision'];
+    noteEn: string;
+    noteUr?: string;
+    reviewerLabel?: string;
+    reviewedAtUtc?: string;
+  }
+): CalibrationQueueItem {
+  return {
+    ...item,
+    originalRubric: {
+      ...item.originalRubric,
+      criteriaEn: [...item.originalRubric.criteriaEn],
+      criteriaUr: [...item.originalRubric.criteriaUr],
+    },
+    teacherReview: {
+      decision: review.decision,
+      noteEn: review.noteEn.trim(),
+      noteUr: review.noteUr?.trim() || undefined,
+      reviewedAtUtc: review.reviewedAtUtc ?? new Date().toISOString(),
+      reviewerLabel: review.reviewerLabel ?? 'Sajid (Teacher Demo Review)',
+      rubricModifiedAutomatically: false,
+    },
+  };
+}
+

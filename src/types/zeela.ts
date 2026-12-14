@@ -381,6 +381,130 @@ export interface TeacherDemoTourState {
   completedStepIndices: number[];
 }
 
+export type TwinVerdict = 'Confirmed' | 'Wait' | 'Invalid';
+
+export interface TwinChartRubric {
+  version: string;
+  statusLabel: 'Sample · Not approved';
+  title: string;
+  criteriaEn: string[];
+  criteriaUr: string[];
+}
+
+export interface TwinChartSide {
+  side: 'A' | 'B';
+  labelEn: string;
+  labelUr: string;
+  study: ArchivedStudy;
+}
+
+export interface TwinChartSampleAnswer {
+  targetChart: 'A' | 'B';
+  verdict: TwinVerdict;
+  decidingBarIndex: number;
+  targetPriceRange: {
+    label: string;
+    minPrice: number;
+    maxPrice: number;
+  };
+  explanationEn: string;
+  explanationUr: string;
+  reasoningKeywords: string[];
+}
+
+export interface TwinChartPair {
+  id: string;
+  code: string;
+  titleEn: string;
+  titleUr: string;
+  controlledFeatureEn: string;
+  controlledFeatureUr: string;
+  questionPromptEn: string;
+  questionPromptUr: string;
+  timeframe: Timeframe;
+  decisionBarIndex: number;
+  candidateBars: number[];
+  quickPricePresets: number[];
+  chartA: TwinChartSide;
+  chartB: TwinChartSide;
+  sampleAnswer: TwinChartSampleAnswer;
+  originalRubric: TwinChartRubric;
+}
+
+export type TwinSubmissionStatus = 'graded' | 'unresolved_sent_to_sajid';
+
+export interface TwinLabSubmission {
+  id: string;
+  pairId: string;
+  submittedAtMs: number;
+  verdict: TwinVerdict;
+  decidingBarIndex: number;
+  markedPrice: number | null;
+  explanation: string;
+  status: TwinSubmissionStatus;
+  verdictMatched: boolean;
+  candleMatched: boolean;
+  priceMarkedInZone: boolean;
+  reasoningMatched: boolean;
+  reasoningSummaryEn: string;
+  reasoningSummaryUr: string;
+}
+
+export interface TeacherCalibrationReview {
+  decision: 'accepted_alternative' | 'explained_correction';
+  noteEn: string;
+  noteUr?: string;
+  reviewedAtUtc: string;
+  reviewerLabel: string;
+  rubricModifiedAutomatically: false;
+}
+
+export interface CalibrationQueueItem {
+  id: string;
+  createdAtUtc: string;
+  pairId: string;
+  pairCode: string;
+  pairTitleEn: string;
+  pairTitleUr: string;
+  frozenSnapshot: {
+    timeframe: Timeframe;
+    decisionBarIndex: number;
+    decisionBarNumber: number;
+    controlledFeatureEn: string;
+    targetChart: 'A' | 'B';
+    chartADecidingCandle: {
+      open: number;
+      high: number;
+      low: number;
+      close: number;
+    };
+    chartBDecidingCandle: {
+      open: number;
+      high: number;
+      low: number;
+      close: number;
+    };
+  };
+  studentMarking: {
+    studentDisplayName: string;
+    verdict: TwinVerdict;
+    decidingBarNumber: number;
+    markedPrice: number | null;
+    explanation: string;
+    challengeReason: string;
+    markedAsUnresolved: boolean;
+  };
+  appSampleAnswer: {
+    targetChart: 'A' | 'B';
+    verdict: TwinVerdict;
+    decidingBarNumber: number;
+    targetPriceLabel: string;
+    explanationEn: string;
+  };
+  originalRubric: TwinChartRubric;
+  teacherReview: TeacherCalibrationReview | null;
+}
+
 export interface AcademyDemoState {
   role: AcademyRole;
   completedTutorStepIds: string[];
@@ -394,5 +518,8 @@ export interface AcademyDemoState {
   approvalHistory: ApprovalLogEntry[];
   checklistAck: Record<string, boolean>;
   teacherDemoTour: TeacherDemoTourState;
+  twinLabSubmissions: Record<string, TwinLabSubmission>;
+  calibrationQueue: CalibrationQueueItem[];
 }
+
 

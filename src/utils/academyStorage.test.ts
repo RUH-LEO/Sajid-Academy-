@@ -62,3 +62,20 @@ test('resetAcademyDemoData resets only sajid.academy.* keys and preserves ZEELA 
   assert.match(store.get('zeela.signature.journal.v1') ?? '', /Keep me/);
   assert.match(store.get('zeela.signature.drawings.v1') ?? '', /custom-drawing/);
 });
+
+test('loadAcademyState preserves backward compatibility when Stage 4 fields are absent in prior localStorage', () => {
+  const store = installMockLocalStorage();
+  store.set(
+    ACADEMY_STORAGE_KEYS.STATE,
+    JSON.stringify({
+      role: 'student',
+      completedLessonIds: ['lesson-saj-01'],
+    })
+  );
+
+  const loaded = loadAcademyState();
+  assert.deepEqual(loaded.completedLessonIds, ['lesson-saj-01']);
+  assert.deepEqual(loaded.twinLabSubmissions, {});
+  assert.ok(Array.isArray(loaded.calibrationQueue) && loaded.calibrationQueue.length >= 1);
+});
+

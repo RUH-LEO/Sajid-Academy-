@@ -1,11 +1,16 @@
 import {
   AcademyLesson,
   ApprovalLogEntry,
+  ArchivedStudy,
+  CalibrationQueueItem,
+  Candle,
   ClassroomSession,
   CohortStudent,
   PracticeExercise,
   TeacherDraft,
+  TwinChartPair,
 } from '../types/zeela';
+import { ARCHIVED_STUDIES } from './studies';
 
 /**
  * DEMO-ONLY CLIENT FIXTURES
@@ -441,3 +446,358 @@ export const COMMON_STUDENT_TIMEZONES: Array<{ zone: string; label: string }> = 
   { zone: 'Asia/Kuala_Lumpur', label: 'Kuala Lumpur (MYT, UTC+8)' },
   { zone: 'America/Toronto', label: 'Toronto (EST/EDT)' },
 ];
+
+function cloneStudyWithBarOverride(
+  baseStudy: ArchivedStudy,
+  suffix: string,
+  targetIdx: number,
+  mutateCandle: (c: Candle) => Candle,
+  stripSpoilerMarkingsUpTo?: number
+): ArchivedStudy {
+  const clonedCandles = baseStudy.candles15m.map((c, idx) =>
+    idx === targetIdx ? mutateCandle({ ...c }) : { ...c }
+  );
+
+  return {
+    ...baseStudy,
+    id: `${baseStudy.id}-${suffix}`,
+    candles15m: clonedCandles,
+    // Keep only non-spoiler early structure points/markings before cutoff when requested
+    points:
+      stripSpoilerMarkingsUpTo !== undefined
+        ? baseStudy.points.filter((p) => p.candle15mIndex < stripSpoilerMarkingsUpTo)
+        : baseStudy.points.map((p) => ({ ...p })),
+    markings:
+      stripSpoilerMarkingsUpTo !== undefined
+        ? baseStudy.markings.filter((m) => m.reveal15mIndex < stripSpoilerMarkingsUpTo)
+        : baseStudy.markings.map((m) => ({ ...m })),
+  };
+}
+
+const baseStudy01 = ARCHIVED_STUDIES[0];
+
+const pair1ChartA = cloneStudyWithBarOverride(
+  baseStudy01,
+  'twin1-a',
+  26,
+  (c) => ({
+    ...c,
+    open: 2648.1,
+    high: 2651.9,
+    low: 2647.2,
+    close: 2647.6,
+  }),
+  26
+);
+
+const pair1ChartB = cloneStudyWithBarOverride(
+  baseStudy01,
+  'twin1-b',
+  26,
+  (c) => ({
+    ...c,
+    open: 2648.1,
+    high: 2652.7,
+    low: 2647.9,
+    close: 2652.1,
+  }),
+  26
+);
+
+const pair2ChartA = cloneStudyWithBarOverride(
+  baseStudy01,
+  'twin2-a',
+  36,
+  (c) => ({
+    ...c,
+    open: 2642.8,
+    high: 2643.1,
+    low: 2637.6,
+    close: 2638.4,
+  }),
+  36
+);
+
+const pair2ChartB = cloneStudyWithBarOverride(
+  baseStudy01,
+  'twin2-b',
+  36,
+  (c) => ({
+    ...c,
+    open: 2642.8,
+    high: 2643.4,
+    low: 2638.9,
+    close: 2642.9,
+  }),
+  36
+);
+
+const pair3ChartA = cloneStudyWithBarOverride(
+  baseStudy01,
+  'twin3-a',
+  49,
+  (c) => ({
+    ...c,
+    open: 2643.9,
+    high: 2646.7,
+    low: 2643.4,
+    close: 2644.6,
+  }),
+  49
+);
+
+const pair3ChartB = cloneStudyWithBarOverride(
+  baseStudy01,
+  'twin3-b',
+  49,
+  (c) => ({
+    ...c,
+    open: 2645.2,
+    high: 2654.2,
+    low: 2645.0,
+    close: 2653.4,
+  }),
+  49
+);
+
+export const TWIN_CHART_PAIRS: TwinChartPair[] = [
+  {
+    id: 'twin-pair-01',
+    code: 'LAB-P1',
+    titleEn: 'Pair 1 · Wick Sweep vs Body Close Beyond Range High',
+    titleUr: 'جوڑا 1 · وک سوئپ بمقابلہ رینج ہائی کے باہر باڈی کلوز',
+    controlledFeatureEn:
+      'Controlled change at Bar 27 (08:30 WET): Chart A only pierces 2649.80 with an upper wick and closes inside (2647.60); Chart B closes its full body above 2649.80 (2652.10).',
+    controlledFeatureUr:
+      'کینڈل 27 پر واحد تبدیلی: چارٹ A میں صرف اوپری وک 2649.80 سے اوپر جا کر باڈی اندر (2647.60) بند ہوتی ہے، جبکہ چارٹ B کی باڈی 2649.80 سے اوپر (2652.10) بند ہوتی ہے۔',
+    questionPromptEn:
+      'Focus on Chart A at Bar 27: after the upper wick probes 2651.90 and closes inside 2647.60 with no MSS yet, what is your decision?',
+    questionPromptUr:
+      'کینڈل 27 پر چارٹ A کو دیکھیں: 2651.90 تک وک سوئپ اور 2647.60 پر اندر کلوز (بغیر کسی MSS کے) کے بعد آپ کا فیصلہ کیا ہے؟',
+    timeframe: '15m',
+    decisionBarIndex: 26,
+    candidateBars: [22, 24, 26],
+    quickPricePresets: [2647.6, 2649.8, 2651.9],
+    chartA: {
+      side: 'A',
+      labelEn: 'Chart A · Wick Sweep & Inside Close',
+      labelUr: 'چارٹ A · وک سوئپ اور اندر کلوز',
+      study: pair1ChartA,
+    },
+    chartB: {
+      side: 'B',
+      labelEn: 'Chart B · Body Close Above Level',
+      labelUr: 'چارٹ B · لیول کے اوپر باڈی کلوز',
+      study: pair1ChartB,
+    },
+    sampleAnswer: {
+      targetChart: 'A',
+      verdict: 'Wait',
+      decidingBarIndex: 26,
+      targetPriceRange: {
+        label: '2649.20 – 2652.20 (Asian High Sweep Band)',
+        minPrice: 2649.2,
+        maxPrice: 2652.2,
+      },
+      explanationEn:
+        'Chart A at Bar 27 is a Wait: an upper wick swept 2649.80 and closed back inside at 2647.60, but opposing MSS body displacement has not printed yet. By contrast, Chart B closed above the range high.',
+      explanationUr:
+        'کینڈل 27 پر چارٹ A کا درست فیصلہ انتظار (Wait) ہے: وک نے 2649.80 کو سوئپ کر کے رینج کے اندر کلوز کیا، مگر مخالف MSS باڈی کلوز ابھی باقی ہے۔',
+      reasoningKeywords: ['wick', 'wait', 'inside', 'sweep', 'mss', 'displacement', 'close', 'وک', 'انتظار'],
+    },
+    originalRubric: {
+      version: 'v0.1-sample-not-approved',
+      statusLabel: 'Sample · Not approved',
+      title: 'Sweep Touch vs Close Separation Rubric (Sample)',
+      criteriaEn: [
+        'Wick crossing a prior swing high without body acceptance outside is treated as a probe, not a confirmed breakout or confirmed entry.',
+        'Without opposing 15m MSS body close, the action remains Wait.',
+      ],
+      criteriaUr: [
+        'سابقہ ہائی کے اوپر صرف وک نکل کر باڈی اندر بند ہو تو اسے حتمی بریک آؤٹ یا کنفرم انٹری نہیں مانا جاتا۔',
+        'مخالف 15 منٹ MSS باڈی کلوز سے پہلے فیصلہ انتظار (Wait) رہتا ہے۔',
+      ],
+    },
+  },
+  {
+    id: 'twin-pair-02',
+    code: 'LAB-P2',
+    titleEn: 'Pair 2 · Completed 15m Body-Close MSS vs Wick-Only Probe',
+    titleUr: 'جوڑا 2 · مکمل 15 منٹ باڈی کلوز MSS بمقابلہ صرف وک ٹچ',
+    controlledFeatureEn:
+      'Controlled change at Bar 37 (11:00 WET): Chart A closes a full 15m body below the 2642.00 pivot (2638.40); Chart B only pokes a lower wick below 2642.00 and snaps back to 2642.90.',
+    controlledFeatureUr:
+      'کینڈل 37 پر واحد تبدیلی: چارٹ A میں 15 منٹ باڈی 2642.00 کے نیچے (2638.40) بند ہوتی ہے، جبکہ چارٹ B میں صرف وک نیچے جا کر باڈی 2642.90 پر اوپر بند ہوتی ہے۔',
+    questionPromptEn:
+      'Focus on Chart A at Bar 37: does the 2638.40 candle close beneath the 2642.00 internal pivot confirm the bearish MSS?',
+    questionPromptUr:
+      'کینڈل 37 پر چارٹ A کو دیکھیں: کیا 2642.00 پیوٹ کے نیچے 2638.40 پر باڈی کلوز بیرش MSS کی تصدیق کرتا ہے؟',
+    timeframe: '15m',
+    decisionBarIndex: 36,
+    candidateBars: [34, 35, 36],
+    quickPricePresets: [2638.4, 2642.0, 2642.9],
+    chartA: {
+      side: 'A',
+      labelEn: 'Chart A · 15m Body Close Below Pivot',
+      labelUr: 'چارٹ A · پیوٹ کے نیچے باڈی کلوز',
+      study: pair2ChartA,
+    },
+    chartB: {
+      side: 'B',
+      labelEn: 'Chart B · Wick Poke Only (Snap-Back Close)',
+      labelUr: 'چارٹ B · صرف وک ٹچ اور اوپر کلوز',
+      study: pair2ChartB,
+    },
+    sampleAnswer: {
+      targetChart: 'A',
+      verdict: 'Confirmed',
+      decidingBarIndex: 36,
+      targetPriceRange: {
+        label: '2638.00 – 2642.50 (MSS Pivot & Close Zone)',
+        minPrice: 2638.0,
+        maxPrice: 2642.5,
+      },
+      explanationEn:
+        'Chart A at Bar 37 is Confirmed: the completed 15m body closed decisively below 2642.00 at 2638.40. Chart B only poked with a lower wick and closed back above 2642.00.',
+      explanationUr:
+        'کینڈل 37 پر چارٹ A کی تصدیق (Confirmed) ہو گئی ہے کیونکہ مکمل 15 منٹ باڈی 2642.00 کے نیچے بند ہوئی، جبکہ چارٹ B میں صرف وک لگی۔',
+      reasoningKeywords: ['body', 'close', 'confirmed', 'mss', 'pivot', '2642', 'displacement', 'باڈی', 'تصدیق'],
+    },
+    originalRubric: {
+      version: 'v0.1-sample-not-approved',
+      statusLabel: 'Sample · Not approved',
+      title: 'Body-Close Displacement Confirmation Rubric (Sample)',
+      criteriaEn: [
+        'A confirmed Market Structure Shift (MSS) requires a completed 15m candle body close beyond the opposing pivot.',
+        'A wick probe that closes back inside the pivot does not confirm MSS.',
+      ],
+      criteriaUr: [
+        'تصدیق شدہ MSS کے لیے مخالف پیوٹ کے باہر مکمل 15 منٹ باڈی کلوز ضروری ہے۔',
+        'ایسی وک جو واپس اندر کلوز ہو جائے MSS کی تصدیق نہیں کرتی۔',
+      ],
+    },
+  },
+  {
+    id: 'twin-pair-03',
+    code: 'LAB-P3',
+    titleEn: 'Pair 3 · Valid Breaker Retest vs P1 Anchor Invalidation',
+    titleUr: 'جوڑا 3 · درست بریکر ری ٹیسٹ بمقابلہ P1 کی خلاف ورزی',
+    controlledFeatureEn:
+      'Controlled change at Bar 50 (14:15 WET): Chart A retests inside 2643.40–2646.90 while closing below P1 (2651.90); Chart B breaks and closes above P1 at 2653.40.',
+    controlledFeatureUr:
+      'کینڈل 50 پر واحد تبدیلی: چارٹ A بریکر زون میں ری ٹیسٹ کر کے P1 (2651.90) کے نیچے بند ہوتا ہے، جبکہ چارٹ B کی کینڈل 2653.40 پر P1 کے اوپر بند ہوتی ہے۔',
+    questionPromptEn:
+      'Focus on Chart B at Bar 50: after price breaks and closes at 2653.40 above the swept P1 high (2651.90), how should the bearish setup be marked?',
+    questionPromptUr:
+      'کینڈل 50 پر چارٹ B کو دیکھیں: P1 ہائی (2651.90) کے اوپر 2653.40 پر کلوز ہونے کے بعد اس بیرش سیٹ اپ کی حیثیت کیا ہے؟',
+    timeframe: '15m',
+    decisionBarIndex: 49,
+    candidateBars: [47, 48, 49],
+    quickPricePresets: [2645.1, 2651.9, 2653.4],
+    chartA: {
+      side: 'A',
+      labelEn: 'Chart A · Controlled Zone Mitigation',
+      labelUr: 'چارٹ A · زون میں درست ری ٹیسٹ',
+      study: pair3ChartA,
+    },
+    chartB: {
+      side: 'B',
+      labelEn: 'Chart B · Close Above P1 Anchor',
+      labelUr: 'چارٹ B · P1 ہائی کے اوپر کلوز',
+      study: pair3ChartB,
+    },
+    sampleAnswer: {
+      targetChart: 'B',
+      verdict: 'Invalid',
+      decidingBarIndex: 49,
+      targetPriceRange: {
+        label: '2651.50 – 2654.20 (P1 High Invalidation Threshold)',
+        minPrice: 2651.5,
+        maxPrice: 2654.2,
+      },
+      explanationEn:
+        'Chart B at Bar 50 is Invalid: closing above the P1 high (2651.90) at 2653.40 invalidates the bearish Breaker retest thesis, unlike Chart A which respected the zone.',
+      explanationUr:
+        'کینڈل 50 پر چارٹ B غلط/منسوخ (Invalid) ہے کیونکہ قیمت P1 ہائی (2651.90) کے اوپر 2653.40 پر بند ہو گئی۔',
+      reasoningKeywords: ['invalid', 'p1', 'above', 'break', '2651', '2653', 'anchor', 'خلاف', 'منسوخ'],
+    },
+    originalRubric: {
+      version: 'v0.1-sample-not-approved',
+      statusLabel: 'Sample · Not approved',
+      title: 'P1 Anchor Structural Invalidation Rubric (Sample)',
+      criteriaEn: [
+        'A valid bearish P3 retest must remain capped beneath the swept P1 high anchor (2651.90).',
+        'Any 15m body close above the P1 high invalidates the setup.',
+      ],
+      criteriaUr: [
+        'درست بیرش P3 ری ٹیسٹ کے لیے قیمت کا P1 ہائی (2651.90) کے نیچے رہنا ضروری ہے۔',
+        'P1 ہائی کے اوپر باڈی کلوز سیٹ اپ کو منسوخ (Invalid) کر دیتا ہے۔',
+      ],
+    },
+  },
+];
+
+export const INITIAL_CALIBRATION_QUEUE: CalibrationQueueItem[] = [
+  {
+    id: 'cal-seed-01',
+    createdAtUtc: '2026-12-13T14:20:00Z',
+    pairId: 'twin-pair-01',
+    pairCode: 'LAB-P1',
+    pairTitleEn: 'Pair 1 · Wick Sweep vs Body Close Beyond Range High',
+    pairTitleUr: 'جوڑا 1 · وک سوئپ بمقابلہ رینج ہائی کے باہر باڈی کلوز',
+    frozenSnapshot: {
+      timeframe: '15m',
+      decisionBarIndex: 26,
+      decisionBarNumber: 27,
+      controlledFeatureEn:
+        'Controlled change at Bar 27 (08:30 WET): Chart A only pierces 2649.80 with an upper wick and closes inside (2647.60); Chart B closes its full body above 2649.80 (2652.10).',
+      targetChart: 'A',
+      chartADecidingCandle: {
+        open: 2648.1,
+        high: 2651.9,
+        low: 2647.2,
+        close: 2647.6,
+      },
+      chartBDecidingCandle: {
+        open: 2648.1,
+        high: 2652.7,
+        low: 2647.9,
+        close: 2652.1,
+      },
+    },
+    studentMarking: {
+      studentDisplayName: 'Bilal R. (Demo)',
+      verdict: 'Confirmed',
+      decidingBarNumber: 27,
+      markedPrice: 2651.9,
+      explanation:
+        'Heavy sweep rejection wick on Chart A at Bar 27 already looks like a confirmed liquidity reversal to me.',
+      challengeReason:
+        'Should an aggressive sweep wick alone count as Confirmed P1 reversal, or must we always wait for MSS displacement?',
+      markedAsUnresolved: true,
+    },
+    appSampleAnswer: {
+      targetChart: 'A',
+      verdict: 'Wait',
+      decidingBarNumber: 27,
+      targetPriceLabel: '2649.20 – 2652.20 (Asian High Sweep Band)',
+      explanationEn:
+        'Chart A at Bar 27 is a Wait: an upper wick swept 2649.80 and closed back inside at 2647.60, but opposing MSS body displacement has not printed yet.',
+    },
+    originalRubric: {
+      version: 'v0.1-sample-not-approved',
+      statusLabel: 'Sample · Not approved',
+      title: 'Sweep Touch vs Close Separation Rubric (Sample)',
+      criteriaEn: [
+        'Wick crossing a prior swing high without body acceptance outside is treated as a probe, not a confirmed breakout or confirmed entry.',
+        'Without opposing 15m MSS body close, the action remains Wait.',
+      ],
+      criteriaUr: [
+        'سابقہ ہائی کے اوپر صرف وک نکل کر باڈی اندر بند ہو تو اسے حتمی بریک آؤٹ یا کنفرم انٹری نہیں مانا جاتا۔',
+        'مخالف 15 منٹ MSS باڈی کلوز سے پہلے فیصلہ انتظار (Wait) رہتا ہے۔',
+      ],
+    },
+    teacherReview: null,
+  },
+];
+
