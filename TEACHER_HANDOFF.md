@@ -1,46 +1,65 @@
-# Sajid Academy — Teacher Handoff (One-Page Guide)
+# Sajid Academy — Private Teacher Handoff
 
-Offline preview remix built on **ZEELA — The Signature Edition**. Uses synthetic demo data (`Demo · Sample data`) and local browser storage only—nothing is live, uploaded, or published.
-
----
-
-## 1. How to Hand Sajid a Private Copy
-
-- **Option A — Private AI Studio Remix:** Duplicate/remix this project into a **private** workspace and invite Sajid directly without publishing it publicly.
-- **Option B — Private Repository Copy:** Create a **private** Git repository, copy this workspace (keeping `.gitignore` excluding `node_modules/`, `dist/`, `.env*`), and grant Sajid read/collab access:
-  ```bash
-  npm ci
-  npm run dev   # Opens locally at http://localhost:3000 (add ?autostart=1 to skip splash)
-  ```
-- **Offline Ready After Startup:** Remote Google Fonts have been removed; UI, charts, system/Urdu-fallback typography, and synthetic lessons load locally from `localhost:3000` with zero external requests.
+Offline preview remix built on **ZEELA — The Signature Edition** (`c7fb45e` baseline + Stage 2/3 handoff updates). Uses synthetic demo fixtures (`Demo · Sample data`) only—production accounts, uploads, live classrooms, and payments remain **off**.
 
 ---
 
-## 2. How Sajid Runs the Demo (3–5 Minutes)
+## یہاں سے شروع کریں / Start Here
 
-1. On **Student Home**, click **`Start teacher demo`** (top hero) for the 6-step Urdu + English walkthrough (`Skip`, `Next`, `Exit`, or `Resume` anytime):
-   - **Student Home → Lesson & Replay (`SAJ-L01`)**: Step through P1/P2/P3, compare Source vs Confirmation candle, and toggle **1H** to see partial forming bars.
-   - **Bar 48 Blind Practice**: Confirm future bars and keys stay locked until submission.
-   - **Urdu Board Tutor**: Play/repeat Urdu RTL captions (captions-only unless an Urdu browser voice exists; no voice cloning). Ask an unscripted question to confirm it replies **"Ask the teacher."**
-   - **Live Classroom**: Inspect UTC → `Africa/Johannesburg (SAST)` + student local time. Joining is **preview-only**.
-   - **Teacher Studio**: Use the **Usable First-Class Checklist** to edit a draft, click **`Preview as Student`**, and click **`Run Date Rollover Test`** (`22:30 UTC` → next day in South Africa vs same day in Toronto/London). Publishing and invitations are **preview-only**.
+<div dir="rtl" lang="ur">
+
+**یہ ساجد اکیڈمی کا آف لائن ڈیمو پیش نظارہ ہے۔** اس میں صرف نمونہ چارٹ اور فرضی ڈیٹا شامل ہے—کوئی حقیقی طالب علم ڈیٹا، ویڈیو اپ لوڈ، ادائیگی یا لائیو کلاس لنک منسلک نہیں ہے۔
+
+1. **Student Home** پر **`Start teacher demo`** بٹن دبائیں اور 6 مراحل مکمل کریں: **Home → Lesson & Replay → Bar 48 Blind Practice → Urdu Board Tutor → Live Classroom → Teacher Studio → Preview as Student**۔
+2. **`http://localhost:3000` قابلِ اشتراک لنک نہیں ہے** (یہ صرف اسی کمپیوٹر پر چلتا ہے جہاں سرور چل رہا ہو)۔
+3. **ڈیمو رول سوئچ (`Student / Teacher / Admin`) حقیقی اجازتیں نہیں ہیں**—یہ صرف سکرین دیکھنے کے لیے ہے، اصل سیکیورٹی یا سرور کنٹرول نہیں۔
+4. **تمام ڈیمو ڈیٹا صرف اسی براؤزر میں محفوظ رہتا ہے** (`localStorage`)، دوسرے آلات یا صارفین کے ساتھ شیئر نہیں ہوتا۔
+
+</div>
+
+- **English Quick Note:** Click **`Start teacher demo`** on **Student Home** (append `?autostart=1` to skip the intro splash). **`localhost` is not a shareable link**, the **demo role switch is not real permissions/RBAC**, and all **demo progress, drafts, and notes stay strictly in that browser** (`sajid.academy.state.v1` separate from `zeela.signature.*`).
 
 ---
 
-## 3. What Stays Browser-Local vs Safe Reset
+## Private Sharing Options (Do Not Publish Publicly)
 
-- **Academy Demo State (`sajid.academy.state.v1`):** Role switch (`Student` / `Teacher` / `Admin` — UI-only), walkthrough progress, practice attempts, RSVPs, local drafts, and approval log live only in your browser.
-- **ZEELA Research Data (`zeela.signature.*`):** Your personal ZEELA journal notes, chart drawings, bookmarks, and themes are kept separate. Clicking **`Reset Academy Demo`** resets **only** `sajid.academy.state.v1` and leaves ZEELA notes and drawings intact.
+### Option A — Private AI Studio Remix (Fastest Desktop & Phone Review)
+1. Workspace owner (**Umar**, `umarzia975@gmail.com`) duplicates/keeps this workspace as a **private** AI Studio remix—never click public Publish/Deploy.
+2. Open the AI Studio **Share** dialog, restrict access to **invited Google accounts only**, and add Sajid’s Google email (do **not** enable public link sharing).
+3. Sajid signs into AI Studio with his Google account on **desktop or phone** and opens the private preview URL. His session starts with empty browser storage (none of Umar’s local notes or drafts carry over).
+
+### Option B — Private Git Repository Copy (Run Locally on Sajid’s Machine)
+1. Create a **private** Git repository from this verified workspace (`c7fb45e` + Stage 2/3 handoff updates), keeping `.gitignore` excluding `node_modules/`, `dist/`, and `.env*`.
+2. Add Sajid as a **private collaborator** (never store real student data, raw recordings, or API keys in Git).
+3. Sajid clones the private repository locally and starts the preview:
+   ```bash
+   npm ci
+   npm run dev   # Runs locally at http://localhost:3000 (add ?autostart=1 to skip splash)
+   ```
+4. Remote fonts are removed, so after startup the preview runs offline from `localhost:3000`. Because `localhost` is machine-local, do not send `localhost:3000` to students or other devices.
 
 ---
 
-## 4. Decisions Needed Before a Real Pilot (None Set Up Yet)
+## Pilot Decision Table (Required Before Building Production)
 
-Planned for **200+ enrolled students worldwide** (tested concurrent attendance capacity and worldwide checkout are **not** claimed or wired here). Decide these 6 items with Sajid before building production infrastructure:
+Sajid teaches from **South Africa (`Africa/Johannesburg`)**. Plan cohort enrollment for **200+ enrolled students worldwide**, while recording **expected simultaneous live attendance** as a separate capacity target.
 
-1. **Owner / Admin Access:** Who owns the workspace, admin accounts, and real role-based permissions (`Student` / `Teacher` / `Admin`).
-2. **Teaching-Material & Voice Permission:** Formal sign-off from Sajid on curriculum rules (currently `Sample · Not approved`), chart data rights, and any recorded or synthesized voice use.
-3. **Private Media Storage:** Private bucket + signed expiring URLs for video lessons, charts, and audio (uploads are disabled in this preview).
-4. **Live-Class Provider:** Choosing and wiring Google Meet, Zoom, or LiveKit for real room links, recordings, and attendance (`Not configured` today).
-5. **Supported Payment Countries:** Confirming eligible student countries, currencies (ZAR/USD/PKR/GBP/AED), and tax/checkout compliance.
-6. **Simultaneous Attendance Capacity:** Defining expected peak concurrent live attendees (distinct from 200+ total enrolled) and running load testing before cohort launch.
+| Decision Area | What Umar & Sajid Must Decide | Current Preview Status |
+| :--- | :--- | :--- |
+| **1. Academy Account Ownership** | Who owns the root admin account, domain, billing, and workspace recovery (Sajid, Umar, or joint entity)? | Off (no auth/accounts) |
+| **2. Who Can Enroll or Publish** | Who can invite/enroll students, edit rules, approve drafts, and publish lessons live (`Student` / `Teacher` / `Admin` RBAC)? | UI-only role switch (not real permissions) |
+| **3. Curriculum, Chart & Voice Permissions** | Sajid’s written sign-off on final rules, licensed chart data source, and recorded audio vs captions policy (no voice cloning). | `Sample · Not approved` + captions-only unless `ur` browser voice exists |
+| **4. Private Media Storage** | Private object storage + short-lived signed URLs for teacher video, audio, and charts. | Uploads disabled (`Preview`) |
+| **5. Live-Class Provider & Attendance** | Provider choice (Google Meet, Zoom, or LiveKit), South Africa broadcast slot + UTC student localization, recording, and attendance sync. | `Not configured` (`Preview Join` is offline room) |
+| **6. Payments by Supported Country** | Exact supported student countries, currencies (ZAR/USD/PKR/GBP/AED), tax rules, and payout provider (worldwide checkout not assumed). | Off (no payments wired) |
+| **7. Concurrent Load Testing** | Cohort target: **200+ enrolled students worldwide**. Define **expected simultaneous attendees** separately (e.g., 40 vs 150 vs 200 live) and load-test video + chart sync for that peak. | Not tested |
+
+---
+
+## Recommended Smallest First Pilot
+
+Run a zero-payment rehearsal before wiring billing or scaling to 200+ seats:
+- **Participants:** Sajid (instructor in South Africa) + **3–5 invited testers** (including Umar).
+- **Content:** **1 approved lesson** (signed-off rules + verified chart source) with a blind-marking exercise.
+- **Live Session:** **1 live-class rehearsal** testing `Africa/Johannesburg` vs international tester timezones and attendance flow.
+- **Payments:** **None** (invite-only free test cohort).

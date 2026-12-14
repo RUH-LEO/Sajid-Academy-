@@ -571,6 +571,9 @@ export default function App() {
     }));
     setIsPlaying(false);
     setActiveView('lesson');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
   };
 
   return (
