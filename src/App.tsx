@@ -1,0 +1,476 @@
+import { useEffect, useState } from 'react';
+import { ARCHIVED_STUDIES } from './data/studies';
+import {
+  ActivityTab,
+  AppNotification,
+  AppView,
+  ChartDrawing,
+  ChartLayoutMode,
+  DisplayPreset,
+  InspectorTab,
+  JournalEntry,
+  LayerKey,
+  LayerVisibility,
+  ThemeMode,
+  Timeframe,
+  ZeelaPreferences,
+} from './types/zeela';
+import {
+  DEFAULT_REPLAY_INDEX,
+  PRESET_LAYERS,
+  REPLAY_MIN_INDEX,
+} from './utils/replayEngine';
+import {
+  DEFAULT_LAYERS,
+  hasSeenIntro,
+  loadBookmarks,
+  loadDrawings,
+  loadJournalEntries,
+  loadLayerVisibility,
+  loadNotifications,
+  loadPreferences,
+  markIntroSeen,
+  resetAllLocalData,
+  saveBookmarks,
+  saveDrawings,
+  saveJournalEntries,
+  saveLayerVisibility,
+  saveNotifications,
+  savePreferences,
+  toggleBookmarkId,
+} from './utils/storage';
+import { IntroSplash } from './components/IntroSplash';
+import { PanoramicHeader } from './components/PanoramicHeader';
+import { CollapsibleSidebar } from './components/CollapsibleSidebar';
+import { WorkspaceView } from './components/WorkspaceView';
+import { StudyLibraryView } from './components/StudyLibraryView';
+import { RulebookView } from './components/RulebookView';
+import { JournalView } from './components/JournalView';
+import { DesignSystemView } from './components/DesignSystemView';
+import { SettingsView } from './components/SettingsView';
+import { MobileBottomNav } from './components/MobileBottomNav';
+
+function shouldSkipIntroFromUrl(): boolean {
+  if (typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  return params.get('autostart') === '1';
+}
+
+export default function App() {
+  const [preferences, setPreferences] = useState<ZeelaPreferences>(() =>
+    loadPreferences()
+  );
+  const [bookmarks, setBookmarks] = useState<string[]>(() => loadBookmarks());
+  const [journalEntries, setJournalEntries] = useState<JournalEntry[]>(() =>
+    loadJournalEntries()
+  );
+  const [layers, setLayers] = useState<LayerVisibility>(() =>
+    loadLayerVisibility(loadPreferences().displayPreset)
+  );
+  const [drawings, setDrawings] = useState<ChartDrawing[]>(() => loadDrawings());
+  const [notifications, setNotifications] = useState<AppNotification[]>(() =>
+    loadNotifications()
+  );
+
+  const [showIntro, setShowIntro] = useState<boolean>(() => {
+    if (shouldSkipIntroFromUrl()) return false;
+    if (hasSeenIntro()) return false;
+    return loadPreferences().showIntroOnLaunch;
+  });
+
+  const [activeView, setActiveView] = useState<AppView>('workspace');
+  const [activeStudyId, setActiveStudyId] = useState<string>(
+    ARCHIVED_STUDIES[0].id
+  );
+  const [timeframe, setTimeframe] = useState<Timeframe>(
+    () => loadPreferences().defaultTimeframe
+  );
+  const [studyCursors, setStudyCursors] = useState<Record<string, number>>({
+    [ARCHIVED_STUDIES[0].id]: DEFAULT_REPLAY_INDEX,
+  });
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [replaySpeed, setReplaySpeed] = useState<1 | 2 | 4>(
+    () => loadPreferences().defaultReplaySpeed
+  );
+
+  const [showInspector, setShowInspector] = useState<boolean>(true);
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('structure');
+  const [activityOpen, setActivityOpen] = useState<boolean>(false);
+  const [activityTab, setActivityTab] = useState<ActivityTab>('events');
+
+  const activeStudy =
+    ARCHIVED_STUDIES.find((s) => s.id === activeStudyId) ?? ARCHIVED_STUDIES[0];
+  const replay15mIndex =
+    studyCursors[activeStudy.id] ?? DEFAULT_REPLAY_INDEX;
+
+  // Sync theme classes & reduced-motion class on <html>
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.remove('dark', 'theme-dark', 'theme-graphite', 'theme-contrast');
+
+    if (preferences.theme === 'dark') {
+      root.classList.add('dark', 'theme-dark');
+    } else if (preferences.theme === 'graphite') {
+      root.classList.add('dark', 'theme-graphite');
+    } else if (preferences.theme === 'contrast') {
+      root.classList.add('dark', 'theme-contrast');
+    }
+
+    if (preferences.reducedMotion) {
+      root.classList.add('reduced-motion');
+    } else {
+      root.classList.remove('reduced-motion');
+    }
+  }, [preferences.theme, preferences.reducedMotion]);
+
+  // Persist changes
+  useEffect(() => {
+    savePreferences(preferences);
+  }, [preferences]);
+
+  useEffect(() => {
+    saveBookmarks(bookmarks);
+  }, [bookmarks]);
+
+  useEffect(() => {
+    saveJournalEntries(journalEntries);
+  }, [journalEntries]);
+
+  useEffect(() => {
+    saveLayerVisibility(layers);
+  }, [layers]);
+
+  useEffect(() => {
+    saveDrawings(drawings);
+  }, [drawings]);
+
+  useEffect(() => {
+    saveNotifications(notifications);
+  }, [notifications]);
+
+  // Market replay playback loop
+  useEffect(() => {
+    if (!isPlaying) return;
+    const maxIndex = activeStudy.candles15m.length - 1;
+    const step = timeframe === 'H1' ? 4 : 1;
+    const intervalMs = replaySpeed === 4 ? 160 : replaySpeed === 2 ? 320 : 620;
+
+    const timer = window.setInterval(() => {
+      setStudyCursors((prev) => {
+        const current = prev[activeStudy.id] ?? DEFAULT_REPLAY_INDEX;
+        if (current >= maxIndex) {
+          setIsPlaying(false);
+          return prev;
+        }
+        return {
+          ...prev,
+          [activeStudy.id]: Math.min(maxIndex, current + step),
+        };
+      });
+    }, intervalMs);
+
+    return () => window.clearInterval(timer);
+  }, [isPlaying, activeStudy.id, activeStudy.candles15m.length, timeframe, replaySpeed]);
+
+  const handleUpdatePreferences = (patch: Partial<ZeelaPreferences>) => {
+    setPreferences((prev) => ({ ...prev, ...patch }));
+  };
+
+  const handleSelectTheme = (theme: ThemeMode) => {
+    handleUpdatePreferences({ theme });
+  };
+
+  const handleSelectView = (view: AppView) => {
+    setIsPlaying(false);
+    setActiveView(view);
+  };
+
+  const handleSelectStudy = (studyId: string) => {
+    setIsPlaying(false);
+    setActiveStudyId(studyId);
+    setStudyCursors((prev) =>
+      prev[studyId] !== undefined
+        ? prev
+        : { ...prev, [studyId]: DEFAULT_REPLAY_INDEX }
+    );
+  };
+
+  const handleOpenStudyInWorkspace = (studyId: string) => {
+    setIsPlaying(false);
+    setActiveStudyId(studyId);
+    setStudyCursors((prev) =>
+      prev[studyId] !== undefined
+        ? prev
+        : { ...prev, [studyId]: DEFAULT_REPLAY_INDEX }
+    );
+    setActiveView('workspace');
+  };
+
+  const handleJumpToStudyMoment = (
+    studyId: string,
+    index15m: number,
+    tf: Timeframe
+  ) => {
+    setIsPlaying(false);
+    setActiveStudyId(studyId);
+    setTimeframe(tf);
+    setStudyCursors((prev) => ({
+      ...prev,
+      [studyId]: Math.max(REPLAY_MIN_INDEX, index15m),
+    }));
+    setActiveView('workspace');
+  };
+
+  const handleChangeReplayIndex = (idx: number) => {
+    setIsPlaying(false);
+    const maxIdx = activeStudy.candles15m.length - 1;
+    const clamped = Math.max(REPLAY_MIN_INDEX, Math.min(maxIdx, idx));
+    setStudyCursors((prev) => ({ ...prev, [activeStudy.id]: clamped }));
+  };
+
+  const handleCycleReplaySpeed = () => {
+    setReplaySpeed((prev) => (prev === 1 ? 2 : prev === 2 ? 4 : 1));
+  };
+
+  const handleToggleBookmark = (studyId: string) => {
+    setBookmarks((prev) => toggleBookmarkId(prev, studyId));
+  };
+
+  const handleSelectPreset = (preset: DisplayPreset) => {
+    handleUpdatePreferences({ displayPreset: preset });
+    setLayers({ ...PRESET_LAYERS[preset] });
+  };
+
+  const handleToggleLayer = (key: LayerKey) => {
+    setLayers((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const handleResetLayers = () => {
+    handleUpdatePreferences({ displayPreset: 'structure' });
+    setLayers({ ...DEFAULT_LAYERS });
+  };
+
+  const handleAddDrawing = (
+    draft: Omit<ChartDrawing, 'id' | 'createdAtMs'>
+  ) => {
+    const item: ChartDrawing = {
+      ...draft,
+      id: `drw-${Date.now()}-${Math.round(Math.random() * 1000)}`,
+      createdAtMs: Date.now(),
+    };
+    setDrawings((prev) => [item, ...prev]);
+  };
+
+  const handleDeleteDrawing = (id: string) => {
+    setDrawings((prev) => prev.filter((d) => d.id !== id));
+  };
+
+  const handleClearDrawingsForStudy = (studyId: string) => {
+    setDrawings((prev) => prev.filter((d) => d.studyId !== studyId));
+  };
+
+  const handleMarkAllNotificationsRead = () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+  };
+
+  const handleDismissNotification = (id: string) => {
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
+  };
+
+  const handleAddJournalEntry = (
+    draft: Omit<JournalEntry, 'id' | 'createdAtMs' | 'updatedAtMs'>
+  ) => {
+    const now = Date.now();
+    const newEntry: JournalEntry = {
+      ...draft,
+      id: `jr-${now}`,
+      createdAtMs: now,
+      updatedAtMs: now,
+    };
+    setJournalEntries((prev) => [newEntry, ...prev]);
+  };
+
+  const handleUpdateJournalEntry = (
+    id: string,
+    patch: Partial<JournalEntry>
+  ) => {
+    setJournalEntries((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, ...patch } : item))
+    );
+  };
+
+  const handleDeleteJournalEntry = (id: string) => {
+    setJournalEntries((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const handleResetAll = () => {
+    const fresh = resetAllLocalData();
+    setPreferences(fresh.preferences);
+    setBookmarks(fresh.bookmarks);
+    setJournalEntries(fresh.journal);
+    setLayers(fresh.layers);
+    setDrawings(fresh.drawings);
+    setNotifications(fresh.notifications);
+  };
+
+  const handleSelectChartLayout = (chartLayout: ChartLayoutMode) => {
+    handleUpdatePreferences({ chartLayout });
+  };
+
+  return (
+    <div className="min-h-[100dvh] bg-[var(--zeela-bg)] text-[var(--zeela-text)]">
+      {showIntro && (
+        <IntroSplash
+          onComplete={() => {
+            markIntroSeen();
+            setShowIntro(false);
+          }}
+          reducedMotion={preferences.reducedMotion}
+        />
+      )}
+
+      <PanoramicHeader
+        activeView={activeView}
+        onSelectView={handleSelectView}
+        theme={preferences.theme}
+        onSelectTheme={handleSelectTheme}
+        brandName={preferences.brandName}
+        sidebarCollapsed={preferences.sidebarCollapsed}
+        onToggleSidebar={() =>
+          handleUpdatePreferences({
+            sidebarCollapsed: !preferences.sidebarCollapsed,
+          })
+        }
+        notifications={notifications}
+        onMarkAllRead={handleMarkAllNotificationsRead}
+        onDismissNotification={handleDismissNotification}
+      />
+
+      <div className="flex min-h-[calc(100dvh-56px)]">
+        <CollapsibleSidebar
+          collapsed={preferences.sidebarCollapsed}
+          activeView={activeView}
+          onSelectView={handleSelectView}
+          chartLayout={preferences.chartLayout}
+          onSelectChartLayout={handleSelectChartLayout}
+          activeInspectorTab={inspectorTab}
+          showInspector={showInspector}
+          onOpenInspectorTab={(tab) => {
+            setShowInspector(true);
+            setInspectorTab(tab);
+          }}
+          activityOpen={activityOpen}
+          onToggleActivityDrawer={() => setActivityOpen((o) => !o)}
+        />
+
+        <main id="main-content" className="min-w-0 flex-1">
+          {activeView === 'workspace' && (
+            <WorkspaceView
+              studies={ARCHIVED_STUDIES}
+              activeStudyId={activeStudy.id}
+              onSelectStudy={handleSelectStudy}
+              studyCursors={studyCursors}
+              timeframe={timeframe}
+              onSelectTimeframe={setTimeframe}
+              replay15mIndex={replay15mIndex}
+              onChangeReplayIndex={handleChangeReplayIndex}
+              isPlaying={isPlaying}
+              onTogglePlay={() => setIsPlaying((p) => !p)}
+              replaySpeed={replaySpeed}
+              onCycleReplaySpeed={handleCycleReplaySpeed}
+              theme={preferences.theme}
+              displayPreset={preferences.displayPreset}
+              onSelectPreset={handleSelectPreset}
+              layers={layers}
+              onToggleLayer={handleToggleLayer}
+              onResetLayers={handleResetLayers}
+              showGrid={preferences.showGrid}
+              showCrosshair={preferences.showCrosshair}
+              bookmarks={bookmarks}
+              onToggleBookmark={handleToggleBookmark}
+              onOpenRulebook={() => handleSelectView('rulebook')}
+              onCreateJournalAtCurrent={() => handleSelectView('journal')}
+              onOpenJournal={() => handleSelectView('journal')}
+              journalEntries={journalEntries}
+              chartLayout={preferences.chartLayout}
+              onSelectChartLayout={handleSelectChartLayout}
+              inspectorTab={inspectorTab}
+              onSelectInspectorTab={setInspectorTab}
+              showInspector={showInspector}
+              onToggleInspector={setShowInspector}
+              activityOpen={activityOpen}
+              onToggleActivityOpen={() => setActivityOpen((o) => !o)}
+              activityTab={activityTab}
+              onSelectActivityTab={setActivityTab}
+              drawings={drawings}
+              onAddDrawing={handleAddDrawing}
+              onDeleteDrawing={handleDeleteDrawing}
+              onClearDrawingsForStudy={handleClearDrawingsForStudy}
+              showProjectedScenario={preferences.showProjectedScenario}
+              onToggleProjectedScenario={() =>
+                handleUpdatePreferences({
+                  showProjectedScenario: !preferences.showProjectedScenario,
+                })
+              }
+            />
+          )}
+
+          {activeView === 'library' && (
+            <StudyLibraryView
+              studies={ARCHIVED_STUDIES}
+              theme={preferences.theme}
+              activeStudyId={activeStudy.id}
+              studyCursors={studyCursors}
+              bookmarks={bookmarks}
+              onToggleBookmark={handleToggleBookmark}
+              onOpenStudy={handleOpenStudyInWorkspace}
+            />
+          )}
+
+          {activeView === 'rulebook' && (
+            <RulebookView onOpenStudy={handleOpenStudyInWorkspace} />
+          )}
+
+          {activeView === 'journal' && (
+            <JournalView
+              entries={journalEntries}
+              studies={ARCHIVED_STUDIES}
+              activeStudyId={activeStudy.id}
+              activeTimeframe={timeframe}
+              activeReplayIndex={replay15mIndex}
+              onAddEntry={handleAddJournalEntry}
+              onUpdateEntry={handleUpdateJournalEntry}
+              onDeleteEntry={handleDeleteJournalEntry}
+              onJumpToStudyMoment={handleJumpToStudyMoment}
+            />
+          )}
+
+          {activeView === 'design-system' && (
+            <DesignSystemView
+              theme={preferences.theme}
+              brandName={preferences.brandName}
+              onSelectTheme={handleSelectTheme}
+              onSelectBrandName={(brandName) =>
+                handleUpdatePreferences({ brandName })
+              }
+              onBackToSettings={() => handleSelectView('settings')}
+            />
+          )}
+
+          {activeView === 'settings' && (
+            <SettingsView
+              preferences={preferences}
+              onUpdatePreferences={handleUpdatePreferences}
+              onReplayIntro={() => setShowIntro(true)}
+              onOpenDesignSystem={() => handleSelectView('design-system')}
+              journalEntries={journalEntries}
+              onResetAll={handleResetAll}
+            />
+          )}
+        </main>
+      </div>
+
+      <MobileBottomNav activeView={activeView} onSelectView={handleSelectView} />
+    </div>
+  );
+}

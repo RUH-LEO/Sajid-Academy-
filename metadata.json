@@ -1,0 +1,8 @@
+{
+  "name": " ZEELA — The Signature Edition",
+  "description": "Simulated XAUUSD market structure research, historical candle replay, and analytical rulebook interface.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
