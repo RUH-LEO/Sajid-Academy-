@@ -12,3 +12,4 @@ public/assets/aistudio/
 playwright-report/
 test-results/
 zeela-research-journal*.json
+.pilot-data/

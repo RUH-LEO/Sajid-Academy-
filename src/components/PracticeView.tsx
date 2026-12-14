@@ -53,6 +53,7 @@ interface PracticeViewProps {
   onSaveTwinSubmission: (submission: TwinLabSubmission) => void;
   onResetTwinSubmission: (pairId: string) => void;
   onChallengeToCalibration: (item: CalibrationQueueItem) => void;
+  pilotModeOverride?: React.ReactNode;
 }
 
 export const PracticeView: React.FC<PracticeViewProps> = ({
@@ -77,6 +78,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   onSaveTwinSubmission,
   onResetTwinSubmission,
   onChallengeToCalibration,
+  pilotModeOverride,
 }) => {
   const [practiceTab, setPracticeTab] = useState<'blind48' | 'advanced-lab'>('blind48');
   const [timeframe, setTimeframe] = useState<Timeframe>('15m');
@@ -124,6 +126,14 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     setRequestedCursor(exercise.cutoff15mIndex);
     setSelectedPointId('P2');
   };
+
+  if (pilotModeOverride) {
+    return (
+      <div className="mx-auto max-w-[1460px] px-3.5 sm:px-5 lg:px-6 pt-5 pb-24 md:pb-10">
+        {pilotModeOverride}
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-[1460px] px-3.5 sm:px-5 lg:px-6 pt-5 pb-24 md:pb-10">

@@ -18,6 +18,7 @@ Offline preview remix built on **ZEELA — The Signature Edition** (`c7fb45e` ba
 </div>
 
 - **English Quick Note:** Click **`Start teacher demo`** on **Student Home** (append `?autostart=1` to skip the intro splash). **`localhost` is not a shareable link**, the **demo role switch is not real permissions/RBAC**, and all **demo progress, drafts, and notes stay strictly in that browser** (`sajid.academy.state.v1` separate from `zeela.signature.*`).
+- **Stage 5 Invite-Only Pilot (Server-Backed):** Switch the header mode pill from **`Demo · Sample data`** to **`Pilot`**. By default, with no auth provider configured in `.env`, Pilot **fails closed** (HTTP `503` on auth, `401` on all `/api/pilot/*` routes) and never falls back to the Demo role switch. To test Pilot locally or in staging, configure `FIREBASE_PROJECT_ID` (plus `FIREBASE_AUTH_EMULATOR_HOST` if using Firebase Emulator) or set `PILOT_AUTH_MODE=local-staging-emulator` in non-production `.env` for synthetic test accounts and single-use invites.
 
 ---
 

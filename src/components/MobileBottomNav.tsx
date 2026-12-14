@@ -25,6 +25,10 @@ interface MobileBottomNavProps {
   activeRole: AcademyRole;
   onSwitchRole: (role: AcademyRole) => void;
   onResetAcademyDemo: () => void;
+  appMode: 'demo' | 'pilot';
+  onChangeAppMode: (mode: 'demo' | 'pilot') => void;
+  pilotUserLabel?: string | null;
+  onPilotLogout?: () => void;
 }
 
 const MOBILE_ITEMS: Array<{
@@ -62,6 +66,10 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   activeRole,
   onSwitchRole,
   onResetAcademyDemo,
+  appMode,
+  onChangeAppMode,
+  pilotUserLabel,
+  onPilotLogout,
 }) => {
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -101,28 +109,78 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               </button>
             </div>
 
-            {/* Role Quick Switch */}
+            {/* Demo vs Pilot Workspace Mode */}
             <div className="mt-3">
               <div className="text-[10.5px] font-semibold uppercase tracking-[0.11em] text-[var(--zeela-text-muted)]">
-                Demo Role Switch (UI Only)
+                Workspace Mode
               </div>
-              <div className="mt-1.5 grid grid-cols-3 gap-1.5">
-                {(['student', 'teacher', 'admin'] as const).map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => onSwitchRole(r)}
-                    className={`rounded-lg border py-1.5 font-mono-tabular text-[11.5px] font-semibold capitalize ${
-                      activeRole === r
-                        ? 'border-[var(--zeela-accent)] bg-[var(--zeela-accent-soft)] text-[var(--zeela-accent)]'
-                        : 'border-[var(--zeela-border)] text-[var(--zeela-text-secondary)]'
-                    }`}
-                  >
-                    {r}
-                  </button>
-                ))}
+              <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onChangeAppMode('demo')}
+                  className={`rounded-lg border py-1.5 font-mono-tabular text-[11.5px] font-semibold ${
+                    appMode === 'demo'
+                      ? 'border-[var(--zeela-gold)] bg-[var(--zeela-gold-soft)] text-[var(--zeela-gold)]'
+                      : 'border-[var(--zeela-border)] text-[var(--zeela-text-secondary)]'
+                  }`}
+                >
+                  Offline Demo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeAppMode('pilot')}
+                  className={`rounded-lg border py-1.5 font-mono-tabular text-[11.5px] font-semibold ${
+                    appMode === 'pilot'
+                      ? 'border-[var(--zeela-mint)] bg-[var(--zeela-mint)]/15 text-[var(--zeela-mint)]'
+                      : 'border-[var(--zeela-border)] text-[var(--zeela-text-secondary)]'
+                  }`}
+                >
+                  Pilot (Server)
+                </button>
               </div>
             </div>
+
+            {appMode === 'demo' ? (
+              <div className="mt-3">
+                <div className="text-[10.5px] font-semibold uppercase tracking-[0.11em] text-[var(--zeela-text-muted)]">
+                  Demo Role Switch (UI Only)
+                </div>
+                <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+                  {(['student', 'teacher', 'admin'] as const).map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => onSwitchRole(r)}
+                      className={`rounded-lg border py-1.5 font-mono-tabular text-[11.5px] font-semibold capitalize ${
+                        activeRole === r
+                          ? 'border-[var(--zeela-accent)] bg-[var(--zeela-accent-soft)] text-[var(--zeela-accent)]'
+                          : 'border-[var(--zeela-border)] text-[var(--zeela-text-secondary)]'
+                      }`}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/50 px-3 py-2">
+                <span className="font-mono-tabular text-[11px] font-semibold text-[var(--zeela-text)]">
+                  {pilotUserLabel || 'Pilot: Signed out'}
+                </span>
+                {pilotUserLabel && onPilotLogout && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onPilotLogout();
+                      setMoreOpen(false);
+                    }}
+                    className="rounded-lg border border-[var(--zeela-border)] px-2.5 py-1 text-[11px] font-semibold text-[var(--zeela-text-secondary)]"
+                  >
+                    Sign out
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* Navigation Grid */}
             <div className="mt-4 grid grid-cols-2 gap-2">

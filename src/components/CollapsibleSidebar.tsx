@@ -32,6 +32,8 @@ interface CollapsibleSidebarProps {
   activeView: AppView;
   onSelectView: (view: AppView) => void;
   activeRole: AcademyRole;
+  appMode: 'demo' | 'pilot';
+  pilotStatusLabel?: string;
   chartLayout: ChartLayoutMode;
   onSelectChartLayout: (layout: ChartLayoutMode) => void;
   activeInspectorTab: InspectorTab;
@@ -74,6 +76,8 @@ export const CollapsibleSidebar: React.FC<CollapsibleSidebarProps> = ({
   activeView,
   onSelectView,
   activeRole,
+  appMode,
+  pilotStatusLabel,
   chartLayout,
   onSelectChartLayout,
   activeInspectorTab,
@@ -270,12 +274,25 @@ export const CollapsibleSidebar: React.FC<CollapsibleSidebarProps> = ({
 
       {!collapsed && (
         <div className="mt-4 rounded-xl border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/55 p-2.5 text-[11px] text-[var(--zeela-text-secondary)]">
-          <div className="font-semibold text-[var(--zeela-text)]">
-            Role: {activeRole.toUpperCase()} (Demo)
-          </div>
-          <div className="mt-0.5 leading-snug text-[var(--zeela-text-muted)]">
-            Offline preview · No network sync
-          </div>
+          {appMode === 'pilot' ? (
+            <>
+              <div className="font-semibold text-[var(--zeela-mint)]">
+                {pilotStatusLabel || 'Pilot (Server RBAC)'}
+              </div>
+              <div className="mt-0.5 leading-snug text-[var(--zeela-text-muted)]">
+                Server sessions · Offline Demo isolated
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="font-semibold text-[var(--zeela-text)]">
+                Role: {activeRole.toUpperCase()} (Demo)
+              </div>
+              <div className="mt-0.5 leading-snug text-[var(--zeela-text-muted)]">
+                Offline preview · No network sync
+              </div>
+            </>
+          )}
         </div>
       )}
     </aside>

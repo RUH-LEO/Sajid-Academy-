@@ -32,6 +32,11 @@ interface PanoramicHeaderProps {
   onSelectTheme: (theme: ThemeMode) => void;
   brandName: string;
   activeRole: AcademyRole;
+  appMode: 'demo' | 'pilot';
+  onChangeAppMode: (mode: 'demo' | 'pilot') => void;
+  pilotConfigured: boolean;
+  pilotUserLabel?: string | null;
+  onPilotLogout?: () => void;
   sidebarCollapsed: boolean;
   onToggleSidebar: () => void;
   notifications: AppNotification[];
@@ -58,6 +63,11 @@ export const PanoramicHeader: React.FC<PanoramicHeaderProps> = ({
   onSelectTheme,
   brandName,
   activeRole,
+  appMode,
+  onChangeAppMode,
+  pilotConfigured,
+  pilotUserLabel,
+  onPilotLogout,
   sidebarCollapsed,
   onToggleSidebar,
   notifications,
@@ -104,7 +114,7 @@ export const PanoramicHeader: React.FC<PanoramicHeaderProps> = ({
   return (
     <header className="relative z-30 h-[56px] border-b border-[var(--zeela-border)] bg-[var(--zeela-surface)]/92 backdrop-blur-md">
       <div className="flex h-full w-full items-center justify-between gap-2 sm:gap-3 px-2.5 sm:px-5 lg:px-6">
-        {/* Left: Desktop Sidebar Toggle + Brand + Persistent Demo Badge */}
+        {/* Left: Desktop Sidebar Toggle + Brand + Demo / Pilot Boundary Switch */}
         <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
           <button
             type="button"
@@ -128,27 +138,56 @@ export const PanoramicHeader: React.FC<PanoramicHeaderProps> = ({
           <button
             type="button"
             onClick={() => onSelectView('academy-home')}
-            className="flex min-w-0 items-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zeela-accent-solid)]"
+            className="flex min-w-0 sm:shrink-0 items-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zeela-accent-solid)]"
             aria-label={`${brandName} Home`}
           >
-            <ZeelaEmblem className="h-[22px] w-[22px] sm:h-[26px] sm:w-[26px] md:h-7 md:w-7 shrink-0 text-[var(--zeela-gold)] transition-colors duration-200" />
-            <span className="truncate font-editorial text-[13.5px] sm:text-[17px] font-medium tracking-[0.06em] sm:tracking-[0.14em] text-[var(--zeela-text)]">
+            <ZeelaEmblem className="h-[20px] w-[20px] sm:h-[26px] sm:w-[26px] md:h-7 md:w-7 shrink-0 text-[var(--zeela-gold)] transition-colors duration-200" />
+            <span className="truncate font-editorial text-[12.5px] sm:text-[16px] lg:text-[17px] font-medium tracking-[0.04em] sm:tracking-[0.08em] xl:tracking-[0.11em] text-[var(--zeela-text)]">
               {brandName}
             </span>
           </button>
 
-          <span
-            title="Offline preview using synthetic demo fixtures only"
-            className="inline-flex items-center rounded-md border border-[var(--zeela-gold)]/45 bg-[var(--zeela-gold-soft)] px-1.5 sm:px-2 py-0.5 font-mono-tabular text-[9.5px] sm:text-[10.5px] font-semibold text-[var(--zeela-gold)] whitespace-nowrap shrink-0"
+          <div
+            role="group"
+            aria-label="Workspace Environment Mode"
+            className="inline-flex items-center rounded-lg border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/70 p-0.5 shrink-0"
           >
-            Demo · Sample data
-          </span>
+            <button
+              type="button"
+              onClick={() => onChangeAppMode('demo')}
+              aria-pressed={appMode === 'demo'}
+              title="Offline Demo using synthetic fixtures only"
+              className={`rounded-md px-1.5 sm:px-2 py-0.5 font-mono-tabular text-[9px] sm:text-[10.5px] font-semibold transition-colors whitespace-nowrap ${
+                appMode === 'demo'
+                  ? 'bg-[var(--zeela-gold-soft)] text-[var(--zeela-gold)] border border-[var(--zeela-gold)]/45'
+                  : 'text-[var(--zeela-text-muted)] hover:text-[var(--zeela-text)]'
+              }`}
+            >
+              <span className="sm:hidden">Demo · Sample</span>
+              <span className="hidden sm:inline">Demo · Sample data</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeAppMode('pilot')}
+              aria-pressed={appMode === 'pilot'}
+              title="Server-backed Invite-Only Pilot (isolated from offline Demo)"
+              className={`rounded-md px-1.5 sm:px-2 py-0.5 font-mono-tabular text-[9px] sm:text-[10.5px] font-semibold transition-colors whitespace-nowrap ${
+                appMode === 'pilot'
+                  ? pilotConfigured
+                    ? 'bg-[var(--zeela-mint)]/15 text-[var(--zeela-mint)] border border-[var(--zeela-mint)]/45'
+                    : 'bg-[var(--zeela-coral)]/15 text-[var(--zeela-coral)] border border-[var(--zeela-coral)]/45'
+                  : 'text-[var(--zeela-text-muted)] hover:text-[var(--zeela-text)]'
+              }`}
+            >
+              Pilot
+            </button>
+          </div>
         </div>
 
         {/* Center: Primary Desktop & Tablet Navigation */}
         <nav
           aria-label="Primary Navigation"
-          className="hidden md:flex h-full items-center gap-3 lg:gap-5 text-[12.5px] lg:text-[13px] font-medium"
+          className="hidden md:flex h-full items-center gap-2.5 lg:gap-4 text-[12.5px] lg:text-[13px] font-medium shrink-0"
         >
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -183,29 +222,49 @@ export const PanoramicHeader: React.FC<PanoramicHeaderProps> = ({
           })}
         </nav>
 
-        {/* Right: Role Switch link, Live locked indicator, Notifications Popover, 4-Theme Switcher, Preferences */}
+        {/* Right: Role/Pilot Status, Live locked indicator, Notifications, Theme Switcher, Preferences */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => onSelectView('admin')}
-            title="Switch UI preview role (Student / Teacher / Admin)"
-            className={`hidden xl:inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 font-mono-tabular text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
-              activeView === 'admin'
-                ? 'border-[var(--zeela-accent)] bg-[var(--zeela-accent-soft)] text-[var(--zeela-accent)]'
-                : 'border-[var(--zeela-border)] text-[var(--zeela-text-secondary)] hover:text-[var(--zeela-text)]'
-            }`}
-          >
-            <UserCheck className="h-3.5 w-3.5" />
-            <span>Role: {activeRole}</span>
-          </button>
+          {appMode === 'demo' ? (
+            <button
+              type="button"
+              onClick={() => onSelectView('admin')}
+              title="Switch UI preview role (Student / Teacher / Admin)"
+              className={`hidden xl:inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 font-mono-tabular text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                activeView === 'admin'
+                  ? 'border-[var(--zeela-accent)] bg-[var(--zeela-accent-soft)] text-[var(--zeela-accent)]'
+                  : 'border-[var(--zeela-border)] text-[var(--zeela-text-secondary)] hover:text-[var(--zeela-text)]'
+              }`}
+            >
+              <UserCheck className="h-3.5 w-3.5" />
+              <span>Role: {activeRole}</span>
+            </button>
+          ) : (
+            <div className="hidden xl:inline-flex items-center gap-1.5">
+              <span className="inline-flex h-8 max-w-[210px] items-center gap-1.5 rounded-lg border border-[var(--zeela-border)] px-2 font-mono-tabular text-[11px] font-semibold text-[var(--zeela-text)] whitespace-nowrap shrink-0">
+                <UserCheck className="h-3.5 w-3.5 shrink-0 text-[var(--zeela-mint)]" />
+                <span className="truncate">{pilotUserLabel || (pilotConfigured ? 'Pilot: Signed out' : 'Pilot: Fail-Closed')}</span>
+              </span>
+              {pilotUserLabel && onPilotLogout && (
+                <button
+                  type="button"
+                  onClick={onPilotLogout}
+                  className="h-8 rounded-lg border border-[var(--zeela-border)] px-2 font-mono-tabular text-[10.5px] font-semibold text-[var(--zeela-text-secondary)] hover:text-[var(--zeela-text)] whitespace-nowrap"
+                >
+                  Sign out
+                </button>
+              )}
+            </div>
+          )}
 
-          <div
-            title="Live broker execution and real-money order routing are permanently locked off"
-            className="hidden xl:inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--zeela-text-secondary)] whitespace-nowrap shrink-0 pr-1"
-          >
-            <Lock className="h-3.5 w-3.5 text-[var(--zeela-text-muted)]" />
-            <span>Live locked</span>
-          </div>
+          {appMode === 'demo' && (
+            <div
+              title="Live broker execution and real-money order routing are permanently locked off"
+              className="hidden xl:inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--zeela-text-secondary)] whitespace-nowrap shrink-0 pr-1"
+            >
+              <Lock className="h-3.5 w-3.5 text-[var(--zeela-text-muted)]" />
+              <span>Live locked</span>
+            </div>
+          )}
 
           <span
             aria-hidden="true"

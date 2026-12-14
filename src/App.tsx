@@ -82,6 +82,17 @@ import { TeacherStudioView } from './components/TeacherStudioView';
 import { AdminView } from './components/AdminView';
 import { TeacherDemoGuide } from './components/TeacherDemoGuide';
 import { IntroSplash } from './components/IntroSplash';
+import {
+  pilotApi,
+  PilotStatusResponse,
+  PilotUserInfo,
+} from './services/pilotClient';
+import { PilotGatePanel } from './components/PilotGatePanel';
+import {
+  PilotAdminPanel,
+  PilotStudentPracticePanel,
+  PilotTeacherStudioPanel,
+} from './components/PilotWorkspacePanels';
 
 export default function App() {
   const [preferences, setPreferences] = useState<ZeelaPreferences>(() =>
@@ -127,6 +138,14 @@ export default function App() {
   const [activityTab, setActivityTab] = useState<ActivityTab>('events');
 
   const [previewDraftId, setPreviewDraftId] = useState<string | null>(null);
+
+  // Server-backed Invite-Only Pilot state (kept strictly in JS memory, isolated from Demo localStorage)
+  const [appMode, setAppMode] = useState<'demo' | 'pilot'>('demo');
+  const [pilotStatus, setPilotStatus] = useState<PilotStatusResponse | null>(null);
+  const [pilotStatusError, setPilotStatusError] = useState<string | null>(null);
+  const [pilotStatusLoading, setPilotStatusLoading] = useState<boolean>(false);
+  const [pilotToken, setPilotToken] = useState<string | null>(null);
+  const [pilotUser, setPilotUser] = useState<PilotUserInfo | null>(null);
 
   const allLessons = useMemo(() => {
     const visibleDrafts = academyState.teacherDrafts.filter(
@@ -200,6 +219,80 @@ export default function App() {
   useEffect(() => {
     saveAcademyState(academyState);
   }, [academyState]);
+
+  const refreshPilotStatus = () => {
+    setPilotStatusLoading(true);
+    setPilotStatusError(null);
+    return pilotApi
+      .getStatus()
+      .then((res) => {
+        setPilotStatus(res);
+      })
+      .catch((err) => {
+        setPilotStatusError(
+          err instanceof Error ? err.message : 'Unable to reach Pilot server.'
+        );
+      })
+      .finally(() => {
+        setPilotStatusLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    setPilotStatusLoading(true);
+    setPilotStatusError(null);
+    pilotApi
+      .getStatus()
+      .then((res) => {
+        if (!cancelled) setPilotStatus(res);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setPilotStatusError(
+            err instanceof Error ? err.message : 'Unable to reach Pilot server.'
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setPilotStatusLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [appMode, pilotUser?.id]);
+
+  const handleChangeAppMode = (mode: 'demo' | 'pilot') => {
+    setIsPlaying(false);
+    setAppMode(mode);
+  };
+
+  const handlePilotAuthenticated = (token: string, user: PilotUserInfo) => {
+    setPilotToken(token);
+    setPilotUser(user);
+    if (user.role === 'admin') {
+      setActiveView('admin');
+    } else if (user.role === 'teacher') {
+      setActiveView('studio');
+    } else {
+      setActiveView('practice');
+    }
+  };
+
+  const handlePilotLogout = async () => {
+    const token = pilotToken;
+    setPilotToken(null);
+    setPilotUser(null);
+    if (token) {
+      await pilotApi.logout(token).catch(() => {});
+    }
+    await refreshPilotStatus();
+  };
+
+  const pilotConfigured = Boolean(pilotStatus?.configured);
+  const pilotUserLabel = pilotUser
+    ? `Pilot: ${pilotUser.role.toUpperCase()} · ${pilotUser.displayName}`
+    : null;
 
   // Market replay playback loop for classic workspace
   useEffect(() => {
@@ -630,6 +723,11 @@ export default function App() {
         onSelectTheme={handleSelectTheme}
         brandName={preferences.brandName}
         activeRole={academyState.role}
+        appMode={appMode}
+        onChangeAppMode={handleChangeAppMode}
+        pilotConfigured={pilotConfigured}
+        pilotUserLabel={pilotUserLabel}
+        onPilotLogout={handlePilotLogout}
         sidebarCollapsed={preferences.sidebarCollapsed}
         onToggleSidebar={() =>
           handleUpdatePreferences({
@@ -647,6 +745,11 @@ export default function App() {
           activeView={activeView}
           onSelectView={handleSelectView}
           activeRole={academyState.role}
+          appMode={appMode}
+          pilotStatusLabel={
+            pilotUserLabel ||
+            (pilotConfigured ? 'Pilot: Signed out' : 'Pilot: Fail-Closed')
+          }
           chartLayout={preferences.chartLayout}
           onSelectChartLayout={handleSelectChartLayout}
           activeInspectorTab={inspectorTab}
@@ -660,20 +763,75 @@ export default function App() {
         />
 
         <main id="main-content" className="min-w-0 flex-1">
-          <TeacherDemoGuide
-            tour={academyState.teacherDemoTour}
-            onSelectStep={navigateToDemoStep}
-            onNext={() =>
-              navigateToDemoStep(academyState.teacherDemoTour.stepIndex + 1)
-            }
-            onPrev={() =>
-              navigateToDemoStep(academyState.teacherDemoTour.stepIndex - 1)
-            }
-            onSkip={() =>
-              navigateToDemoStep(academyState.teacherDemoTour.stepIndex + 1)
-            }
-            onExit={handleExitTeacherDemo}
-          />
+          {appMode === 'pilot' && (
+            <div
+              data-testid="pilot-mode-banner"
+              className="border-b border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/70 px-4 py-2 text-[12px] text-[var(--zeela-text-secondary)] flex flex-wrap items-center justify-between gap-2"
+            >
+              <span>
+                <strong className="text-[var(--zeela-text)]">
+                  Invite-Only Pilot Workspace:
+                </strong>{' '}
+                {pilotConfigured
+                  ? pilotUser
+                    ? `Authenticated as ${pilotUser.displayName} (${pilotUser.role.toUpperCase()}). Server RBAC & answer sealing active.`
+                    : 'Auth provider active. Sign in with a test account or redeem a single-use invite.'
+                  : 'Failed Closed (HTTP 503/401) — No auth provider configured. Offline Demo stays isolated.'}
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleSelectView('practice')}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
+                    activeView === 'practice'
+                      ? 'border-[var(--zeela-gold)] bg-[var(--zeela-gold-soft)] text-[var(--zeela-gold)]'
+                      : 'border-[var(--zeela-border)] text-[var(--zeela-text)]'
+                  }`}
+                >
+                  Pilot Practice
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectView('studio')}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
+                    activeView === 'studio'
+                      ? 'border-[var(--zeela-gold)] bg-[var(--zeela-gold-soft)] text-[var(--zeela-gold)]'
+                      : 'border-[var(--zeela-border)] text-[var(--zeela-text)]'
+                  }`}
+                >
+                  Pilot Studio
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectView('admin')}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
+                    activeView === 'admin'
+                      ? 'border-[var(--zeela-gold)] bg-[var(--zeela-gold-soft)] text-[var(--zeela-gold)]'
+                      : 'border-[var(--zeela-border)] text-[var(--zeela-text)]'
+                  }`}
+                >
+                  Pilot Admin
+                </button>
+              </div>
+            </div>
+          )}
+
+          {appMode === 'demo' && (
+            <TeacherDemoGuide
+              tour={academyState.teacherDemoTour}
+              onSelectStep={navigateToDemoStep}
+              onNext={() =>
+                navigateToDemoStep(academyState.teacherDemoTour.stepIndex + 1)
+              }
+              onPrev={() =>
+                navigateToDemoStep(academyState.teacherDemoTour.stepIndex - 1)
+              }
+              onSkip={() =>
+                navigateToDemoStep(academyState.teacherDemoTour.stepIndex + 1)
+              }
+              onExit={handleExitTeacherDemo}
+            />
+          )}
 
           {activeView === 'academy-home' && (
             <StudentHomeView
@@ -753,6 +911,31 @@ export default function App() {
               onSaveTwinSubmission={handleSaveTwinSubmission}
               onResetTwinSubmission={handleResetTwinSubmission}
               onChallengeToCalibration={handleChallengeToCalibration}
+              pilotModeOverride={
+                appMode === 'pilot' ? (
+                  pilotConfigured && pilotToken && pilotUser?.role === 'student' ? (
+                    <PilotStudentPracticePanel
+                      token={pilotToken}
+                      user={pilotUser}
+                      theme={preferences.theme}
+                      layers={layers}
+                      showGrid={preferences.showGrid}
+                      showCrosshair={preferences.showCrosshair}
+                    />
+                  ) : (
+                    <PilotGatePanel
+                      status={pilotStatus}
+                      statusError={pilotStatusError}
+                      loadingStatus={pilotStatusLoading}
+                      currentUser={pilotUser}
+                      requiredRole="student"
+                      onAuthenticated={handlePilotAuthenticated}
+                      onLogout={handlePilotLogout}
+                      onBackToDemo={() => handleChangeAppMode('demo')}
+                    />
+                  )
+                ) : undefined
+              }
             />
           )}
 
@@ -782,36 +965,68 @@ export default function App() {
             />
           )}
 
-          {activeView === 'studio' && (
-            <TeacherStudioView
-              drafts={academyState.teacherDrafts}
-              viewerTimeZoneOverride={academyState.viewerTimeZoneOverride}
-              checklistAck={academyState.checklistAck}
-              calibrationQueue={academyState.calibrationQueue}
-              onUpdateDraft={handleUpdateTeacherDraft}
-              onTransitionDraftStatus={handleTransitionDraftStatus}
-              onChangeTimeZoneOverride={(tz) =>
-                setAcademyState((prev) => ({
-                  ...prev,
-                  viewerTimeZoneOverride: tz,
-                }))
-              }
-              onToggleChecklistAck={handleToggleChecklistGate}
-              onPreviewAsStudent={handlePreviewDraftAsStudent}
-              onOpenCourseLibrary={() => handleSelectView('courses')}
-              onReviewCalibrationItem={handleReviewCalibrationItem}
-            />
-          )}
+          {activeView === 'studio' &&
+            (appMode === 'pilot' ? (
+              pilotConfigured && pilotToken && pilotUser?.role === 'teacher' ? (
+                <PilotTeacherStudioPanel token={pilotToken} user={pilotUser} />
+              ) : (
+                <PilotGatePanel
+                  status={pilotStatus}
+                  statusError={pilotStatusError}
+                  loadingStatus={pilotStatusLoading}
+                  currentUser={pilotUser}
+                  requiredRole="teacher"
+                  onAuthenticated={handlePilotAuthenticated}
+                  onLogout={handlePilotLogout}
+                  onBackToDemo={() => handleChangeAppMode('demo')}
+                />
+              )
+            ) : (
+              <TeacherStudioView
+                drafts={academyState.teacherDrafts}
+                viewerTimeZoneOverride={academyState.viewerTimeZoneOverride}
+                checklistAck={academyState.checklistAck}
+                calibrationQueue={academyState.calibrationQueue}
+                onUpdateDraft={handleUpdateTeacherDraft}
+                onTransitionDraftStatus={handleTransitionDraftStatus}
+                onChangeTimeZoneOverride={(tz) =>
+                  setAcademyState((prev) => ({
+                    ...prev,
+                    viewerTimeZoneOverride: tz,
+                  }))
+                }
+                onToggleChecklistAck={handleToggleChecklistGate}
+                onPreviewAsStudent={handlePreviewDraftAsStudent}
+                onOpenCourseLibrary={() => handleSelectView('courses')}
+                onReviewCalibrationItem={handleReviewCalibrationItem}
+              />
+            ))}
 
-          {activeView === 'admin' && (
-            <AdminView
-              academyState={academyState}
-              cohortRoster={DEMO_COHORT_ROSTER}
-              onSwitchRole={handleSwitchRole}
-              onToggleChecklistGate={handleToggleChecklistGate}
-              onResetAcademyDemo={handleResetAcademyDemo}
-            />
-          )}
+          {activeView === 'admin' &&
+            (appMode === 'pilot' ? (
+              pilotConfigured && pilotToken && pilotUser?.role === 'admin' ? (
+                <PilotAdminPanel token={pilotToken} user={pilotUser} />
+              ) : (
+                <PilotGatePanel
+                  status={pilotStatus}
+                  statusError={pilotStatusError}
+                  loadingStatus={pilotStatusLoading}
+                  currentUser={pilotUser}
+                  requiredRole="admin"
+                  onAuthenticated={handlePilotAuthenticated}
+                  onLogout={handlePilotLogout}
+                  onBackToDemo={() => handleChangeAppMode('demo')}
+                />
+              )
+            ) : (
+              <AdminView
+                academyState={academyState}
+                cohortRoster={DEMO_COHORT_ROSTER}
+                onSwitchRole={handleSwitchRole}
+                onToggleChecklistGate={handleToggleChecklistGate}
+                onResetAcademyDemo={handleResetAcademyDemo}
+              />
+            ))}
 
           {activeView === 'workspace' && (
             <WorkspaceView
@@ -927,6 +1142,10 @@ export default function App() {
         activeRole={academyState.role}
         onSwitchRole={handleSwitchRole}
         onResetAcademyDemo={handleResetAcademyDemo}
+        appMode={appMode}
+        onChangeAppMode={handleChangeAppMode}
+        pilotUserLabel={pilotUserLabel}
+        onPilotLogout={handlePilotLogout}
       />
     </div>
   );
