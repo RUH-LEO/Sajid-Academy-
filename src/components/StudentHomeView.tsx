@@ -1,14 +1,8 @@
 import React from 'react';
 import {
   ArrowRight,
-  Award,
-  BookOpen,
   CalendarClock,
   CandlestickChart,
-  CheckCircle2,
-  ClipboardCheck,
-  GraduationCap,
-  ShieldAlert,
   Users,
 } from 'lucide-react';
 import {
@@ -48,37 +42,11 @@ export const StudentHomeView: React.FC<StudentHomeViewProps> = ({
     nextSession.startUtcIso,
     academyState.viewerTimeZoneOverride
   );
-  const completedStepsCount = academyState.completedTutorStepIds.length;
-  const totalSteps = primaryLesson?.tutorSteps.length ?? 5;
-  const bestAttempt = academyState.practiceAttempts.reduce<number | null>(
-    (best, a) => (best === null || a.score > best ? a.score : best),
-    null
-  );
-
   return (
     <div className="mx-auto max-w-[1220px] px-4 sm:px-6 pt-7 pb-24 md:pb-12">
       {/* Hero */}
       <section className="rounded-3xl border border-[var(--zeela-border)] bg-[var(--zeela-surface)] p-6 sm:p-8 shadow-[var(--zeela-shadow)]">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--zeela-gold)]/45 bg-[var(--zeela-gold-soft)] px-2.5 py-1 font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--zeela-gold)]">
-              <GraduationCap className="h-3.5 w-3.5" />
-              <span>Demo · Sample data</span>
-            </span>
-            <span className="rounded-md border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)] px-2.5 py-1 font-mono-tabular text-[11px] text-[var(--zeela-text-secondary)]">
-              Offline Teacher Preview · Active Role: {academyState.role.toUpperCase()}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('admin')}
-            className="text-[12px] font-medium text-[var(--zeela-accent)] hover:underline"
-          >
-            Switch Demo Role ({academyState.role}) →
-          </button>
-        </div>
-
-        <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-end">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-end">
           <div className="lg:col-span-8">
             <h1 className="font-editorial text-3xl sm:text-4xl font-medium tracking-tight text-[var(--zeela-text)] text-balance">
               {brandName} — Student Learning Preview
@@ -140,109 +108,14 @@ export const StudentHomeView: React.FC<StudentHomeViewProps> = ({
         </div>
       </section>
 
-      {/* Guided 5-Step Journey */}
-      <section className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <div className="flex flex-col justify-between rounded-2xl border border-[var(--zeela-border)] bg-[var(--zeela-surface)] p-5 shadow-[var(--zeela-shadow)]">
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono-tabular text-[11px] uppercase tracking-[0.12em] text-[var(--zeela-gold)]">
-                Step 1 · Course Library
-              </span>
-              <BookOpen className="h-4 w-4 text-[var(--zeela-text-muted)]" />
-            </div>
-            <h2 className="mt-2 font-editorial text-xl font-medium text-[var(--zeela-text)]">
-              {lessons.length} Preview Lesson{lessons.length === 1 ? '' : 's'}
-            </h2>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--zeela-text-secondary)]">
-              Synthetic P1–P3 sequence built on ZLA-01 plus any Teacher Studio drafts published locally.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('courses')}
-            className="mt-4 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--zeela-accent)] hover:underline"
-          >
-            <span>Browse Courses</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        <div className="flex flex-col justify-between rounded-2xl border border-[var(--zeela-border)] bg-[var(--zeela-surface)] p-5 shadow-[var(--zeela-shadow)]">
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono-tabular text-[11px] uppercase tracking-[0.12em] text-[var(--zeela-gold)]">
-                Step 2 · Lesson & Tutor
-              </span>
-              <CheckCircle2 className="h-4 w-4 text-[var(--zeela-text-muted)]" />
-            </div>
-            <h2 className="mt-2 font-editorial text-xl font-medium text-[var(--zeela-text)]">
-              {completedStepsCount} / {totalSteps} Board Steps
-            </h2>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--zeela-text-secondary)]">
-              Compare source vs confirmation candle with the Urdu Board Tutor and non-spoiler replay.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => primaryLesson && onOpenLesson(primaryLesson.id)}
-            className="mt-4 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--zeela-accent)] hover:underline"
-          >
-            <span>Open Lesson & Replay</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        <div className="flex flex-col justify-between rounded-2xl border border-[var(--zeela-border)] bg-[var(--zeela-surface)] p-5 shadow-[var(--zeela-shadow)]">
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono-tabular text-[11px] uppercase tracking-[0.12em] text-[var(--zeela-gold)]">
-                Step 3 · Blind Practice
-              </span>
-              <ClipboardCheck className="h-4 w-4 text-[var(--zeela-text-muted)]" />
-            </div>
-            <h2 className="mt-2 font-editorial text-xl font-medium text-[var(--zeela-text)]">
-              {bestAttempt !== null ? `Best: ${bestAttempt} / 3` : 'Cutoff at Bar 48'}
-            </h2>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--zeela-text-secondary)]">
-              Future candles and answer keys remain locked until you submit your blind P3 marking.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('practice')}
-            className="mt-4 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--zeela-accent)] hover:underline"
-          >
-            <span>Open Blind Practice</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        <div className="flex flex-col justify-between rounded-2xl border border-[var(--zeela-border)] bg-[var(--zeela-surface)] p-5 shadow-[var(--zeela-shadow)]">
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono-tabular text-[11px] uppercase tracking-[0.12em] text-[var(--zeela-gold)]">
-                Step 4 · Progress
-              </span>
-              <Award className="h-4 w-4 text-[var(--zeela-text-muted)]" />
-            </div>
-            <h2 className="mt-2 font-editorial text-xl font-medium text-[var(--zeela-text)]">
-              {academyState.practiceAttempts.length} Attempt
-              {academyState.practiceAttempts.length === 1 ? '' : 's'} Saved
-            </h2>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--zeela-text-secondary)]">
-              Stored locally in your browser under isolated demo keys—no account or external sync required.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('progress')}
-            className="mt-4 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--zeela-accent)] hover:underline"
-          >
-            <span>View Progress</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </section>
+      <nav aria-label="Learning shortcuts" className="mt-4 flex flex-wrap gap-2 text-[13px]">
+        <button type="button" className="rounded-lg border border-[var(--zeela-border)] px-3 py-2 hover:underline" onClick={() => onNavigate('practice')}>
+          Open Blind Practice
+        </button>
+        <button type="button" className="rounded-lg border border-[var(--zeela-border)] px-3 py-2 hover:underline" onClick={() => onNavigate('progress')}>
+          View Progress
+        </button>
+      </nav>
 
       {/* Upcoming Live Classroom + Role/Tools Shortcuts */}
       <section className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -299,16 +172,7 @@ export const StudentHomeView: React.FC<StudentHomeViewProps> = ({
         </div>
 
         <div className="lg:col-span-5 flex flex-col justify-between gap-4 rounded-2xl border border-[var(--zeela-border)] bg-[var(--zeela-surface)] p-5 shadow-[var(--zeela-shadow)]">
-          <div>
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--zeela-text-muted)]">
-              <ShieldAlert className="h-4 w-4 text-[var(--zeela-gold)]" />
-              <span>Preview Boundaries & Workspace Access</span>
-            </div>
-            <p className="mt-2 text-[13px] leading-relaxed text-[var(--zeela-text-secondary)]">
-              This preview keeps every classic ZEELA research tool intact—candlestick replay, drawings,
-              sample rulebook, journal, and 4 themes—while adding the Sajid Academy teacher & student flow.
-            </p>
-          </div>
+          <h2 className="font-editorial text-xl font-medium text-[var(--zeela-text)]">Teacher & research tools</h2>
 
           <div className="flex flex-col gap-2">
             <button

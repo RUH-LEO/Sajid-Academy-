@@ -52,9 +52,6 @@ export const TeacherDemoGuide: React.FC<TeacherDemoGuideProps> = ({
                 {GUIDED_DEMO_STEPS.length}
               </span>
             </span>
-            <span className="rounded-md border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)] px-2 py-0.5 font-mono-tabular text-[10.5px] font-medium text-[var(--zeela-text-secondary)]">
-              Demo · Sample data
-            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">

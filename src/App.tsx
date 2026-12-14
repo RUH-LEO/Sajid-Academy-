@@ -33,14 +33,12 @@ import {
 } from './utils/replayEngine';
 import {
   DEFAULT_LAYERS,
-  hasSeenIntro,
   loadBookmarks,
   loadDrawings,
   loadJournalEntries,
   loadLayerVisibility,
   loadNotifications,
   loadPreferences,
-  markIntroSeen,
   resetAllLocalData,
   saveBookmarks,
   saveDrawings,
@@ -60,7 +58,6 @@ import {
   canAdvanceDraftStatus,
   draftToPreviewLesson,
 } from './utils/academyEngine';
-import { IntroSplash } from './components/IntroSplash';
 import { PanoramicHeader } from './components/PanoramicHeader';
 import { CollapsibleSidebar } from './components/CollapsibleSidebar';
 import { WorkspaceView } from './components/WorkspaceView';
@@ -79,12 +76,7 @@ import { LiveClassroomView } from './components/LiveClassroomView';
 import { TeacherStudioView } from './components/TeacherStudioView';
 import { AdminView } from './components/AdminView';
 import { TeacherDemoGuide } from './components/TeacherDemoGuide';
-
-function shouldSkipIntroFromUrl(): boolean {
-  if (typeof window === 'undefined') return false;
-  const params = new URLSearchParams(window.location.search);
-  return params.get('autostart') === '1';
-}
+import { IntroSplash } from './components/IntroSplash';
 
 export default function App() {
   const [preferences, setPreferences] = useState<ZeelaPreferences>(() =>
@@ -105,12 +97,7 @@ export default function App() {
     loadAcademyState()
   );
 
-  const [showIntro, setShowIntro] = useState<boolean>(() => {
-    if (shouldSkipIntroFromUrl()) return false;
-    if (hasSeenIntro()) return false;
-    return loadPreferences().showIntroOnLaunch;
-  });
-
+  const [showIntro, setShowIntro] = useState(false);
   const [activeView, setActiveView] = useState<AppView>('academy-home');
   const [activeLessonId, setActiveLessonId] = useState<string>(
     SYNTHETIC_LESSONS[0].id
@@ -579,16 +566,9 @@ export default function App() {
   return (
     <div className="min-h-[100dvh] bg-[var(--zeela-bg)] text-[var(--zeela-text)]">
       {showIntro && (
-        <IntroSplash
-          brandName={preferences.brandName}
-          onComplete={() => {
-            markIntroSeen();
-            setShowIntro(false);
-          }}
-          reducedMotion={preferences.reducedMotion}
-        />
+        <IntroSplash brandName={preferences.brandName}
+          onComplete={() => setShowIntro(false)} reducedMotion={preferences.reducedMotion} />
       )}
-
       <PanoramicHeader
         activeView={activeView}
         onSelectView={handleSelectView}

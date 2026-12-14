@@ -27,7 +27,6 @@ import {
   REPLAY_MIN_INDEX,
 } from '../utils/replayEngine';
 import { getChartPaneConfigs } from '../utils/layoutHelpers';
-import { EtchedPanorama } from './EtchedPanorama';
 import { ZeelaCandlestickChart } from './ZeelaCandlestickChart';
 import { LayerControlsPanel } from './LayerControlsPanel';
 import { InspectorTabsPanel } from './InspectorTabsPanel';
@@ -278,17 +277,13 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
           : 'flex min-h-[calc(100dvh-56px)] lg:h-[calc(100dvh-56px)] flex-col overflow-x-hidden'
       }
     >
-      {/* Etched Panorama Header Band (auto-hidden in short mobile landscape & fullscreen) */}
+      {/* Compact study picker; the chart gets the space previously used by decorative art. */}
       {!isFullscreen && (
         <section
           aria-label="Active Study Header"
-          className="relative shrink-0 h-[104px] md:h-[clamp(86px,calc(22dvh-80px),142px)] overflow-visible [@media(max-height:480px)]:hidden"
+          className="relative shrink-0 border-b border-[var(--zeela-border)] bg-[var(--zeela-surface)] overflow-visible [@media(max-height:480px)]:hidden"
         >
-          <div className="pointer-events-none absolute inset-0 overflow-hidden">
-            <EtchedPanorama mode={theme} />
-          </div>
-
-          <div className="relative z-20 mx-auto flex h-full max-w-[1680px] flex-col justify-center px-3.5 sm:px-5 lg:px-6">
+          <div className="relative z-20 mx-auto flex max-w-[1680px] flex-col justify-center px-3.5 py-2 sm:px-5 lg:px-6">
             <div className="flex items-center gap-2 font-mono-tabular text-[10.5px] sm:text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--zeela-gold)]">
               <span
                 aria-hidden="true"
@@ -307,7 +302,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
                 aria-haspopup="listbox"
                 aria-expanded={pickerOpen}
                 aria-label={`Active study ${activeStudy.shortSessionName}, open study picker`}
-                className="group inline-flex items-center gap-2 rounded-lg py-0.5 pr-1 text-left font-editorial text-[26px] sm:text-[32px] lg:text-[36px] font-medium leading-[1.08] tracking-tight text-[var(--zeela-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zeela-accent-solid)]"
+                className="group inline-flex items-center gap-2 rounded-lg py-0.5 pr-1 text-left font-editorial text-[19px] sm:text-[23px] font-medium leading-[1.08] tracking-tight text-[var(--zeela-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zeela-accent-solid)]"
               >
                 {renderSessionTitle(activeStudy.shortSessionName)}
                 <ChevronDown
