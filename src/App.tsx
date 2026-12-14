@@ -1,16 +1,27 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ARCHIVED_STUDIES } from './data/studies';
 import {
+  CLASSROOM_SESSIONS,
+  DEMO_COHORT_ROSTER,
+  SYNTHETIC_EXERCISES,
+  SYNTHETIC_LESSONS,
+} from './data/academyFixtures';
+import {
+  AcademyDemoState,
+  AcademyRole,
   ActivityTab,
   AppNotification,
   AppView,
   ChartDrawing,
   ChartLayoutMode,
   DisplayPreset,
+  DraftWorkflowStatus,
   InspectorTab,
   JournalEntry,
   LayerKey,
   LayerVisibility,
+  PracticeAttempt,
+  TeacherDraft,
   ThemeMode,
   Timeframe,
   ZeelaPreferences,
@@ -39,6 +50,15 @@ import {
   savePreferences,
   toggleBookmarkId,
 } from './utils/storage';
+import {
+  loadAcademyState,
+  resetAcademyDemoData,
+  saveAcademyState,
+} from './utils/academyStorage';
+import {
+  canAdvanceDraftStatus,
+  draftToPreviewLesson,
+} from './utils/academyEngine';
 import { IntroSplash } from './components/IntroSplash';
 import { PanoramicHeader } from './components/PanoramicHeader';
 import { CollapsibleSidebar } from './components/CollapsibleSidebar';
@@ -49,6 +69,14 @@ import { JournalView } from './components/JournalView';
 import { DesignSystemView } from './components/DesignSystemView';
 import { SettingsView } from './components/SettingsView';
 import { MobileBottomNav } from './components/MobileBottomNav';
+import { StudentHomeView } from './components/StudentHomeView';
+import { CourseLibraryView } from './components/CourseLibraryView';
+import { LessonReplayView } from './components/LessonReplayView';
+import { PracticeView } from './components/PracticeView';
+import { ProgressView } from './components/ProgressView';
+import { LiveClassroomView } from './components/LiveClassroomView';
+import { TeacherStudioView } from './components/TeacherStudioView';
+import { AdminView } from './components/AdminView';
 
 function shouldSkipIntroFromUrl(): boolean {
   if (typeof window === 'undefined') return false;
@@ -71,6 +99,9 @@ export default function App() {
   const [notifications, setNotifications] = useState<AppNotification[]>(() =>
     loadNotifications()
   );
+  const [academyState, setAcademyState] = useState<AcademyDemoState>(() =>
+    loadAcademyState()
+  );
 
   const [showIntro, setShowIntro] = useState<boolean>(() => {
     if (shouldSkipIntroFromUrl()) return false;
@@ -78,7 +109,10 @@ export default function App() {
     return loadPreferences().showIntroOnLaunch;
   });
 
-  const [activeView, setActiveView] = useState<AppView>('workspace');
+  const [activeView, setActiveView] = useState<AppView>('academy-home');
+  const [activeLessonId, setActiveLessonId] = useState<string>(
+    SYNTHETIC_LESSONS[0].id
+  );
   const [activeStudyId, setActiveStudyId] = useState<string>(
     ARCHIVED_STUDIES[0].id
   );
@@ -97,6 +131,22 @@ export default function App() {
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('structure');
   const [activityOpen, setActivityOpen] = useState<boolean>(false);
   const [activityTab, setActivityTab] = useState<ActivityTab>('events');
+
+  const allLessons = useMemo(() => {
+    const publishedDrafts = academyState.teacherDrafts
+      .filter((d) => d.status === 'preview_published')
+      .map((d) => draftToPreviewLesson(d, SYNTHETIC_LESSONS[0]));
+    return [...SYNTHETIC_LESSONS, ...publishedDrafts];
+  }, [academyState.teacherDrafts]);
+
+  const activeLesson =
+    allLessons.find((l) => l.id === activeLessonId) ?? allLessons[0];
+  const activeLessonStudy =
+    ARCHIVED_STUDIES.find((s) => s.id === activeLesson.studyId) ??
+    ARCHIVED_STUDIES[0];
+  const activeExercise =
+    SYNTHETIC_EXERCISES.find((ex) => ex.id === activeLesson.exerciseId) ??
+    SYNTHETIC_EXERCISES[0];
 
   const activeStudy =
     ARCHIVED_STUDIES.find((s) => s.id === activeStudyId) ?? ARCHIVED_STUDIES[0];
@@ -148,7 +198,11 @@ export default function App() {
     saveNotifications(notifications);
   }, [notifications]);
 
-  // Market replay playback loop
+  useEffect(() => {
+    saveAcademyState(academyState);
+  }, [academyState]);
+
+  // Market replay playback loop for classic workspace
   useEffect(() => {
     if (!isPlaying) return;
     const maxIndex = activeStudy.candles15m.length - 1;
@@ -183,6 +237,18 @@ export default function App() {
   const handleSelectView = (view: AppView) => {
     setIsPlaying(false);
     setActiveView(view);
+  };
+
+  const handleOpenLesson = (lessonId: string) => {
+    setIsPlaying(false);
+    setActiveLessonId(lessonId);
+    setActiveView('lesson');
+  };
+
+  const handleOpenPractice = (lessonId: string) => {
+    setIsPlaying(false);
+    setActiveLessonId(lessonId);
+    setActiveView('practice');
   };
 
   const handleSelectStudy = (studyId: string) => {
@@ -313,14 +379,129 @@ export default function App() {
     setNotifications(fresh.notifications);
   };
 
+  const handleResetAcademyDemo = () => {
+    const fresh = resetAcademyDemoData();
+    setAcademyState(fresh);
+    setActiveLessonId(SYNTHETIC_LESSONS[0].id);
+  };
+
   const handleSelectChartLayout = (chartLayout: ChartLayoutMode) => {
     handleUpdatePreferences({ chartLayout });
+  };
+
+  // Academy state handlers
+  const handleSwitchRole = (role: AcademyRole) => {
+    setAcademyState((prev) => ({ ...prev, role }));
+  };
+
+  const handleMarkTutorStepCompleted = (stepId: string) => {
+    setAcademyState((prev) =>
+      prev.completedTutorStepIds.includes(stepId)
+        ? prev
+        : {
+            ...prev,
+            completedTutorStepIds: [...prev.completedTutorStepIds, stepId],
+          }
+    );
+  };
+
+  const handleToggleLessonCompleted = (lessonId: string) => {
+    setAcademyState((prev) => {
+      const exists = prev.completedLessonIds.includes(lessonId);
+      return {
+        ...prev,
+        completedLessonIds: exists
+          ? prev.completedLessonIds.filter((id) => id !== lessonId)
+          : [...prev.completedLessonIds, lessonId],
+      };
+    });
+  };
+
+  const handleSavePracticeAttempt = (attempt: PracticeAttempt) => {
+    setAcademyState((prev) => ({
+      ...prev,
+      practiceAttempts: [attempt, ...prev.practiceAttempts],
+      completedLessonIds: prev.completedLessonIds.includes(attempt.lessonId)
+        ? prev.completedLessonIds
+        : [...prev.completedLessonIds, attempt.lessonId],
+    }));
+  };
+
+  const handleToggleClassroomRsvp = (sessionId: string) => {
+    setAcademyState((prev) => {
+      const exists = prev.classroomRsvpIds.includes(sessionId);
+      return {
+        ...prev,
+        classroomRsvpIds: exists
+          ? prev.classroomRsvpIds.filter((id) => id !== sessionId)
+          : [...prev.classroomRsvpIds, sessionId],
+      };
+    });
+  };
+
+  const handleUpdateTeacherDraft = (
+    draftId: string,
+    patch: Partial<TeacherDraft>
+  ) => {
+    setAcademyState((prev) => ({
+      ...prev,
+      teacherDrafts: prev.teacherDrafts.map((d) =>
+        d.id === draftId ? { ...d, ...patch, updatedAtMs: Date.now() } : d
+      ),
+    }));
+  };
+
+  const handleTransitionDraftStatus = (
+    draftId: string,
+    nextStatus: DraftWorkflowStatus
+  ): { ok: boolean; reason?: string } => {
+    const target = academyState.teacherDrafts.find((d) => d.id === draftId);
+    if (!target) return { ok: false, reason: 'Draft not found.' };
+    const gate = canAdvanceDraftStatus(target, nextStatus);
+    if (!gate.allowed) return { ok: false, reason: gate.reason };
+
+    const logEntry = {
+      id: `apr-${Date.now()}`,
+      draftId: target.id,
+      draftTitle: target.title,
+      fromStatus: target.status,
+      toStatus: nextStatus,
+      actorLabel: `${academyState.role.toUpperCase()} Demo Switch`,
+      timestampUtcIso: new Date().toISOString(),
+      note:
+        nextStatus === 'preview_published'
+          ? 'Published as local preview lesson in Course Library.'
+          : `Workflow transitioned to ${nextStatus}.`,
+    };
+
+    setAcademyState((prev) => ({
+      ...prev,
+      teacherDrafts: prev.teacherDrafts.map((d) =>
+        d.id === draftId
+          ? { ...d, status: nextStatus, updatedAtMs: Date.now() }
+          : d
+      ),
+      approvalHistory: [logEntry, ...prev.approvalHistory],
+    }));
+
+    return { ok: true };
+  };
+
+  const handleToggleChecklistGate = (gateId: string) => {
+    setAcademyState((prev) => ({
+      ...prev,
+      checklistAck: {
+        ...prev.checklistAck,
+        [gateId]: !prev.checklistAck[gateId],
+      },
+    }));
   };
 
   return (
     <div className="min-h-[100dvh] bg-[var(--zeela-bg)] text-[var(--zeela-text)]">
       {showIntro && (
         <IntroSplash
+          brandName={preferences.brandName}
           onComplete={() => {
             markIntroSeen();
             setShowIntro(false);
@@ -335,6 +516,7 @@ export default function App() {
         theme={preferences.theme}
         onSelectTheme={handleSelectTheme}
         brandName={preferences.brandName}
+        activeRole={academyState.role}
         sidebarCollapsed={preferences.sidebarCollapsed}
         onToggleSidebar={() =>
           handleUpdatePreferences({
@@ -351,6 +533,7 @@ export default function App() {
           collapsed={preferences.sidebarCollapsed}
           activeView={activeView}
           onSelectView={handleSelectView}
+          activeRole={academyState.role}
           chartLayout={preferences.chartLayout}
           onSelectChartLayout={handleSelectChartLayout}
           activeInspectorTab={inspectorTab}
@@ -364,6 +547,124 @@ export default function App() {
         />
 
         <main id="main-content" className="min-w-0 flex-1">
+          {activeView === 'academy-home' && (
+            <StudentHomeView
+              brandName={preferences.brandName}
+              academyState={academyState}
+              lessons={allLessons}
+              nextSession={CLASSROOM_SESSIONS[0]}
+              onNavigate={handleSelectView}
+              onOpenLesson={handleOpenLesson}
+            />
+          )}
+
+          {activeView === 'courses' && (
+            <CourseLibraryView
+              lessons={allLessons}
+              completedLessonIds={academyState.completedLessonIds}
+              practiceAttempts={academyState.practiceAttempts}
+              onOpenLesson={handleOpenLesson}
+              onOpenPractice={handleOpenPractice}
+              onOpenStudiesLibrary={() => handleSelectView('library')}
+            />
+          )}
+
+          {activeView === 'lesson' && (
+            <LessonReplayView
+              lesson={activeLesson}
+              study={activeLessonStudy}
+              academyState={academyState}
+              theme={preferences.theme}
+              layers={layers}
+              onToggleLayer={handleToggleLayer}
+              onResetLayers={handleResetLayers}
+              showGrid={preferences.showGrid}
+              showCrosshair={preferences.showCrosshair}
+              isBookmarked={bookmarks.includes(activeLessonStudy.id)}
+              onToggleBookmark={handleToggleBookmark}
+              drawings={drawings}
+              onAddDrawing={handleAddDrawing}
+              onClearDrawingsForStudy={handleClearDrawingsForStudy}
+              onMarkTutorStepCompleted={handleMarkTutorStepCompleted}
+              onToggleLessonCompleted={handleToggleLessonCompleted}
+              onToggleVoicePreview={(enabled) =>
+                setAcademyState((prev) => ({
+                  ...prev,
+                  voicePreviewEnabled: enabled,
+                }))
+              }
+              onOpenPractice={handleOpenPractice}
+              onOpenRulebook={() => handleSelectView('rulebook')}
+              onOpenJournal={() => handleSelectView('journal')}
+              reducedMotion={preferences.reducedMotion}
+            />
+          )}
+
+          {activeView === 'practice' && (
+            <PracticeView
+              exercise={activeExercise}
+              study={activeLessonStudy}
+              theme={preferences.theme}
+              layers={layers}
+              showGrid={preferences.showGrid}
+              showCrosshair={preferences.showCrosshair}
+              isBookmarked={bookmarks.includes(activeLessonStudy.id)}
+              onToggleBookmark={handleToggleBookmark}
+              drawings={drawings}
+              onAddDrawing={handleAddDrawing}
+              onClearDrawingsForStudy={handleClearDrawingsForStudy}
+              onSaveAttempt={handleSavePracticeAttempt}
+              onOpenProgress={() => handleSelectView('progress')}
+              onOpenRulebook={() => handleSelectView('rulebook')}
+              onOpenJournal={() => handleSelectView('journal')}
+            />
+          )}
+
+          {activeView === 'progress' && (
+            <ProgressView
+              academyState={academyState}
+              lessons={allLessons}
+              sessions={CLASSROOM_SESSIONS}
+              onOpenLesson={handleOpenLesson}
+              onOpenPractice={handleOpenPractice}
+            />
+          )}
+
+          {activeView === 'classroom' && (
+            <LiveClassroomView
+              sessions={CLASSROOM_SESSIONS}
+              rsvpIds={academyState.classroomRsvpIds}
+              onToggleRsvp={handleToggleClassroomRsvp}
+              viewerTimeZoneOverride={academyState.viewerTimeZoneOverride}
+              onChangeTimeZoneOverride={(tz) =>
+                setAcademyState((prev) => ({
+                  ...prev,
+                  viewerTimeZoneOverride: tz,
+                }))
+              }
+              onOpenLesson={handleOpenLesson}
+            />
+          )}
+
+          {activeView === 'studio' && (
+            <TeacherStudioView
+              drafts={academyState.teacherDrafts}
+              onUpdateDraft={handleUpdateTeacherDraft}
+              onTransitionDraftStatus={handleTransitionDraftStatus}
+              onOpenCourseLibrary={() => handleSelectView('courses')}
+            />
+          )}
+
+          {activeView === 'admin' && (
+            <AdminView
+              academyState={academyState}
+              cohortRoster={DEMO_COHORT_ROSTER}
+              onSwitchRole={handleSwitchRole}
+              onToggleChecklistGate={handleToggleChecklistGate}
+              onResetAcademyDemo={handleResetAcademyDemo}
+            />
+          )}
+
           {activeView === 'workspace' && (
             <WorkspaceView
               studies={ARCHIVED_STUDIES}
@@ -412,6 +713,7 @@ export default function App() {
                   showProjectedScenario: !preferences.showProjectedScenario,
                 })
               }
+              studentMode={academyState.role === 'student'}
             />
           )}
 
@@ -465,12 +767,19 @@ export default function App() {
               onOpenDesignSystem={() => handleSelectView('design-system')}
               journalEntries={journalEntries}
               onResetAll={handleResetAll}
+              onResetAcademyDemo={handleResetAcademyDemo}
             />
           )}
         </main>
       </div>
 
-      <MobileBottomNav activeView={activeView} onSelectView={handleSelectView} />
+      <MobileBottomNav
+        activeView={activeView}
+        onSelectView={handleSelectView}
+        activeRole={academyState.role}
+        onSwitchRole={handleSwitchRole}
+        onResetAcademyDemo={handleResetAcademyDemo}
+      />
     </div>
   );
 }

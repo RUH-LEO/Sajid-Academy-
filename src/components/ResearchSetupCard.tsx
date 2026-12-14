@@ -7,6 +7,7 @@ interface ResearchSetupCardProps {
   setup: SimulatedSetup;
   visibleState: VisibleStudyState;
   timeframe: 'H1' | '15m';
+  studentMode?: boolean;
 }
 
 function fmt(val: number): string {
@@ -20,6 +21,7 @@ export const ResearchSetupCard: React.FC<ResearchSetupCardProps> = ({
   setup,
   visibleState,
   timeframe,
+  studentMode = false,
 }) => {
   const [expanded, setExpanded] = useState(false);
 
@@ -31,7 +33,7 @@ export const ResearchSetupCard: React.FC<ResearchSetupCardProps> = ({
       >
         <div className="flex items-center justify-between gap-3">
           <span>
-            Simulated setup levels remain concealed until displacement confirms in replay.
+            Simulated study example levels remain concealed until displacement confirms in replay.
           </span>
           <span className="inline-flex items-center gap-1.5 font-mono-tabular text-[11px] text-[var(--zeela-text-muted)] whitespace-nowrap">
             <Lock className="h-3 w-3" />
@@ -55,14 +57,20 @@ export const ResearchSetupCard: React.FC<ResearchSetupCardProps> = ({
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5 text-[12px]">
-          <span
-            className="font-mono-tabular font-semibold"
-            style={{
-              color: isBuy ? 'var(--zeela-mint)' : 'var(--zeela-coral)',
-            }}
-          >
-            {isBuy ? '▲ BUY' : '▼ SELL'} XAUUSD
-          </span>
+          {studentMode ? (
+            <span className="font-mono-tabular font-semibold text-[var(--zeela-text-secondary)]">
+              Study Example ({isBuy ? 'Bullish' : 'Bearish'} Case) · XAUUSD
+            </span>
+          ) : (
+            <span
+              className="font-mono-tabular font-semibold"
+              style={{
+                color: isBuy ? 'var(--zeela-mint)' : 'var(--zeela-coral)',
+              }}
+            >
+              {isBuy ? '▲ BUY' : '▼ SELL'} XAUUSD
+            </span>
+          )}
           <span aria-hidden="true" className="text-[var(--zeela-text-muted)]">
             ·
           </span>
@@ -73,7 +81,9 @@ export const ResearchSetupCard: React.FC<ResearchSetupCardProps> = ({
             ·
           </span>
           <span className="text-[11.5px] text-[var(--zeela-text-muted)]">
-            Simulated example
+            {studentMode
+              ? 'Study example only · Not live advice'
+              : 'Simulated example'}
           </span>
         </div>
 

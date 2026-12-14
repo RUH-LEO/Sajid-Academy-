@@ -211,9 +211,180 @@ export interface AppNotification {
 }
 
 export type AppView =
+  | 'academy-home'
+  | 'courses'
+  | 'lesson'
+  | 'practice'
+  | 'progress'
+  | 'classroom'
+  | 'studio'
+  | 'admin'
   | 'workspace'
   | 'library'
   | 'rulebook'
   | 'journal'
   | 'design-system'
   | 'settings';
+
+export type AcademyRole = 'student' | 'teacher' | 'admin';
+
+export type EventClassification =
+  | 'scenario'
+  | 'touch'
+  | 'confirmed'
+  | 'simulated_fill';
+
+export type LessonLanguage = 'en' | 'ur' | 'bilingual';
+
+export type DraftWorkflowStatus =
+  | 'draft'
+  | 'review'
+  | 'approved'
+  | 'preview_published';
+
+export interface TutorStep {
+  id: string;
+  stepNumber: number;
+  titleEn: string;
+  titleUr: string;
+  boardDiagramLabel: string;
+  boardHighlightNode: 'INTRO' | 'P1' | 'P2' | 'P3' | 'PRACTICE';
+  replay15mIndex: number;
+  englishCaption: string;
+  urduCaption: string;
+  romanUrduFallback: string;
+  pointerTarget: { x: number; y: number };
+}
+
+export interface PracticeQuestion {
+  id: string;
+  prompt: string;
+  promptUr: string;
+  options: Array<{
+    id: string;
+    label: string;
+    barHint?: string;
+  }>;
+  correctOptionId: string;
+  explanationEn: string;
+  explanationUr: string;
+}
+
+export interface PracticeExercise {
+  id: string;
+  lessonId: string;
+  studyId: string;
+  cutoff15mIndex: number;
+  title: string;
+  instructions: string;
+  instructionsUr: string;
+  targetPriceZone: {
+    label: string;
+    minPrice: number;
+    maxPrice: number;
+  };
+  questions: PracticeQuestion[];
+}
+
+export interface AcademyLesson {
+  id: string;
+  code: string;
+  title: string;
+  summary: string;
+  language: LessonLanguage;
+  sourceReference: string;
+  studyId: string;
+  chartCutoff15mIndex: number;
+  statusLabel: 'Sample · Not approved' | 'Teacher Preview Draft · Local Only';
+  isTeacherPublishedPreview?: boolean;
+  introNote: string;
+  introNoteUr: string;
+  tutorSteps: TutorStep[];
+  exerciseId: string;
+}
+
+export interface PracticeAttempt {
+  id: string;
+  lessonId: string;
+  exerciseId: string;
+  submittedAtMs: number;
+  selectedAnswers: Record<string, string>;
+  markedZonePrice: number | null;
+  score: number;
+  totalQuestions: number;
+  zoneAccurate: boolean;
+}
+
+export interface ClassroomSession {
+  id: string;
+  title: string;
+  presenterName: string;
+  presenterNote: string;
+  startUtcIso: string;
+  durationMinutes: number;
+  enrolledSeats: number;
+  plannedSeatCap: number;
+  agenda: string[];
+  linkedLessonId: string;
+}
+
+export interface TeacherDraftPermissions {
+  mediaCleared: boolean;
+  dataCleared: boolean;
+  voiceCleared: boolean;
+}
+
+export interface TeacherDraft {
+  id: string;
+  title: string;
+  summary: string;
+  language: LessonLanguage;
+  sourceReference: string;
+  studyId: string;
+  chartCutoff15mIndex: number;
+  scheduleUtcIso: string;
+  answerKeySummary: string;
+  p1CorrectOption: string;
+  p2CorrectOption: string;
+  p3CorrectOption: string;
+  status: DraftWorkflowStatus;
+  permissions: TeacherDraftPermissions;
+  updatedAtMs: number;
+}
+
+export interface ApprovalLogEntry {
+  id: string;
+  draftId: string;
+  draftTitle: string;
+  fromStatus: DraftWorkflowStatus | 'new';
+  toStatus: DraftWorkflowStatus;
+  actorLabel: string;
+  timestampUtcIso: string;
+  note: string;
+}
+
+export interface CohortStudent {
+  id: string;
+  displayName: string;
+  cityLabel: string;
+  timeZone: string;
+  preferredLanguage: LessonLanguage;
+  lessonCompleted: boolean;
+  practiceBestScore: string;
+  enrollmentType: 'Demo sample';
+}
+
+export interface AcademyDemoState {
+  role: AcademyRole;
+  completedTutorStepIds: string[];
+  completedLessonIds: string[];
+  practiceAttempts: PracticeAttempt[];
+  classroomRsvpIds: string[];
+  preferredLanguage: LessonLanguage;
+  voicePreviewEnabled: boolean;
+  viewerTimeZoneOverride: string | 'auto';
+  teacherDrafts: TeacherDraft[];
+  approvalHistory: ApprovalLogEntry[];
+  checklistAck: Record<string, boolean>;
+}
+

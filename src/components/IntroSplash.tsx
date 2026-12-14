@@ -4,11 +4,13 @@ import { ZeelaEmblem } from './ZeelaEmblem';
 interface IntroSplashProps {
   onComplete: () => void;
   reducedMotion: boolean;
+  brandName?: string;
 }
 
 export const IntroSplash: React.FC<IntroSplashProps> = ({
   onComplete,
   reducedMotion,
+  brandName = 'Sajid Academy',
 }) => {
   const [exiting, setExiting] = useState(false);
 
@@ -40,7 +42,7 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
         exiting ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
       role="dialog"
-      aria-label="ZEELA Signature Edition Launch"
+      aria-label={`${brandName} Preview Launch`}
     >
       <div
         aria-hidden="true"
@@ -52,11 +54,11 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
 
       <div className="relative flex flex-col items-center text-center">
         <ZeelaEmblem className="mb-5 h-16 w-16 text-[#EDCA89]" />
-        <h1 className="font-editorial text-4xl font-normal tracking-[0.22em] text-[#F2F5FC] sm:text-5xl">
-          ZEELA
+        <h1 className="font-editorial text-4xl font-normal tracking-[0.18em] text-[#F2F5FC] sm:text-5xl">
+          {brandName}
         </h1>
-        <p className="mt-2 font-mono-tabular text-[11px] uppercase tracking-[0.28em] text-[#EDCA89]">
-          The Signature Edition
+        <p className="mt-2 font-mono-tabular text-[11px] uppercase tracking-[0.24em] text-[#EDCA89]">
+          Teacher Preview · Demo Sample Data
         </p>
         <div className="mt-6 h-px w-44 overflow-hidden bg-[#223451]">
           <div className="h-full w-full origin-left animate-[zeela-progress_1.8s_cubic-bezier(0.16,1,0.3,1)_forwards] bg-gradient-to-r from-[#579DFF] via-[#EDCA89] to-[#8EB8FF]" />

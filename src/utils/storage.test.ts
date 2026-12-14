@@ -26,7 +26,7 @@ test('default preferences include workstation defaults and seed data', () => {
   assert.equal(DEFAULT_PREFERENCES.displayPreset, 'structure');
   assert.equal(DEFAULT_PREFERENCES.chartLayout, '1');
   assert.equal(DEFAULT_PREFERENCES.sidebarCollapsed, true);
-  assert.equal(DEFAULT_PREFERENCES.brandName, 'ZEELA');
+  assert.equal(DEFAULT_PREFERENCES.brandName, 'Sajid Academy');
   assert.equal(DEFAULT_PREFERENCES.showProjectedScenario, false);
   assert.deepEqual(DEFAULT_LAYERS, PRESET_LAYERS.structure);
 

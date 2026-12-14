@@ -230,9 +230,10 @@ export interface BrandConfig {
 }
 
 export const BRAND_CONFIG: BrandConfig = {
-  defaultName: 'ZEELA',
-  tagline: 'The Signature Edition',
+  defaultName: 'Sajid Academy',
+  tagline: 'Market Structure Preview',
   presets: [
+    { name: 'Sajid Academy', tagline: 'Teacher Preview Edition' },
     { name: 'ZEELA', tagline: 'The Signature Edition' },
     { name: 'AURUM DESK', tagline: 'Institutional Research Terminal' },
     { name: 'VERIDIAN', tagline: 'Design System Kit' },

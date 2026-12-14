@@ -29,7 +29,7 @@ export const DEFAULT_PREFERENCES: ZeelaPreferences = {
   displayPreset: 'structure',
   chartLayout: '1',
   sidebarCollapsed: true,
-  brandName: 'ZEELA',
+  brandName: 'Sajid Academy',
   showProjectedScenario: false,
 };
 

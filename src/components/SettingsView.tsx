@@ -18,6 +18,7 @@ interface SettingsViewProps {
   onOpenDesignSystem: () => void;
   journalEntries: JournalEntry[];
   onResetAll: () => void;
+  onResetAcademyDemo?: () => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -27,8 +28,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onOpenDesignSystem,
   journalEntries,
   onResetAll,
+  onResetAcademyDemo,
 }) => {
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [academyResetNotice, setAcademyResetNotice] = useState(false);
 
   const handleExportJournal = () => {
     const payload = JSON.stringify(journalEntries, null, 2);
@@ -360,10 +363,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         {/* Data & Export */}
         <section className="rounded-2xl border border-[var(--zeela-border)] bg-[var(--zeela-surface)] p-5 shadow-[var(--zeela-shadow)]">
           <h2 className="font-editorial text-xl font-medium text-[var(--zeela-text)]">
-            Local Archive & Data
+            Local Archive &amp; Data (This Browser Only — Never Syncs Across Users)
           </h2>
           <p className="mt-1 text-[12.5px] text-[var(--zeela-text-secondary)]">
-            Journal notes, drawings, bookmarks, and preferences are stored only in this browser. Export a JSON copy for backup.
+            Journal notes, drawings, bookmarks, and Sajid Academy demo state stay inside your browser&apos;s localStorage. Export a JSON copy for backup.
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <button
@@ -375,16 +378,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <span>Export Journal JSON ({journalEntries.length} notes)</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => setConfirmResetOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl border border-[var(--zeela-coral)]/40 px-4 py-2 text-[13px] font-semibold hover:bg-[var(--zeela-coral)]/10"
-              style={{ color: 'var(--zeela-coral)' }}
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>Reset Local Preferences & Notes</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {onResetAcademyDemo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onResetAcademyDemo();
+                    setAcademyResetNotice(true);
+                  }}
+                  className="inline-flex items-center gap-2 rounded-xl border border-[var(--zeela-gold)]/45 px-4 py-2 text-[13px] font-semibold text-[var(--zeela-gold)] hover:bg-[var(--zeela-gold-soft)]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Reset Academy Demo (Keep ZEELA Notes)</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setConfirmResetOpen(true)}
+                className="inline-flex items-center gap-2 rounded-xl border border-[var(--zeela-coral)]/40 px-4 py-2 text-[13px] font-semibold hover:bg-[var(--zeela-coral)]/10"
+                style={{ color: 'var(--zeela-coral)' }}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Reset Local Preferences &amp; Notes</span>
+              </button>
+            </div>
           </div>
+
+          {academyResetNotice && (
+            <p className="mt-3 text-[12px] font-medium text-[var(--zeela-mint)]">
+              Sajid Academy demo state reset. Existing ZEELA journal notes and chart drawings were preserved.
+            </p>
+          )}
         </section>
       </div>
 

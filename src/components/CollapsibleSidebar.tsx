@@ -1,24 +1,37 @@
 import React from 'react';
 import {
   Activity,
+  Award,
   BookOpen,
+  CalendarClock,
   CandlestickChart,
+  ClipboardCheck,
   Columns2,
+  FileEdit,
+  GraduationCap,
   Grid2x2,
+  Home,
   LayoutList,
   Library,
   NotebookPen,
   Palette,
   PanelBottom,
+  ShieldCheck,
   SlidersHorizontal,
   Square,
 } from 'lucide-react';
-import { AppView, ChartLayoutMode, InspectorTab } from '../types/zeela';
+import {
+  AcademyRole,
+  AppView,
+  ChartLayoutMode,
+  InspectorTab,
+} from '../types/zeela';
 
 interface CollapsibleSidebarProps {
   collapsed: boolean;
   activeView: AppView;
   onSelectView: (view: AppView) => void;
+  activeRole: AcademyRole;
   chartLayout: ChartLayoutMode;
   onSelectChartLayout: (layout: ChartLayoutMode) => void;
   activeInspectorTab: InspectorTab;
@@ -28,14 +41,29 @@ interface CollapsibleSidebarProps {
   onToggleActivityDrawer: () => void;
 }
 
-const PRIMARY_ITEMS: Array<{
+const ACADEMY_ITEMS: Array<{
   id: AppView;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'workspace', label: 'Workspace', icon: CandlestickChart },
-  { id: 'library', label: 'Library', icon: Library },
-  { id: 'rulebook', label: 'Rulebook', icon: BookOpen },
+  { id: 'academy-home', label: 'Student Home', icon: Home },
+  { id: 'courses', label: 'Course Library', icon: GraduationCap },
+  { id: 'lesson', label: 'Lesson & Replay', icon: BookOpen },
+  { id: 'practice', label: 'Blind Practice', icon: ClipboardCheck },
+  { id: 'progress', label: 'Progress', icon: Award },
+  { id: 'classroom', label: 'Live Classroom', icon: CalendarClock },
+  { id: 'studio', label: 'Teacher Studio', icon: FileEdit },
+  { id: 'admin', label: 'Admin & Roles', icon: ShieldCheck },
+];
+
+const ZEELA_ITEMS: Array<{
+  id: AppView;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: 'workspace', label: 'Replay Workspace', icon: CandlestickChart },
+  { id: 'library', label: 'Study Library', icon: Library },
+  { id: 'rulebook', label: 'Sample Rulebook', icon: BookOpen },
   { id: 'journal', label: 'Journal', icon: NotebookPen },
   { id: 'design-system', label: 'Design Kit', icon: Palette },
   { id: 'settings', label: 'Preferences', icon: SlidersHorizontal },
@@ -45,6 +73,7 @@ export const CollapsibleSidebar: React.FC<CollapsibleSidebarProps> = ({
   collapsed,
   activeView,
   onSelectView,
+  activeRole,
   chartLayout,
   onSelectChartLayout,
   activeInspectorTab,
@@ -57,18 +86,18 @@ export const CollapsibleSidebar: React.FC<CollapsibleSidebarProps> = ({
     <aside
       aria-label="Workspace Navigation Sidebar"
       className={`hidden lg:flex shrink-0 flex-col justify-between border-r border-[var(--zeela-border)] bg-[var(--zeela-surface)]/80 py-3 transition-[width] duration-200 ${
-        collapsed ? 'w-[54px] px-1.5' : 'w-[214px] px-3'
+        collapsed ? 'w-[54px] px-1.5' : 'w-[218px] px-3'
       }`}
     >
       <div className="flex flex-col gap-4">
-        {/* Primary Views */}
-        <nav aria-label="Sidebar Views" className="flex flex-col gap-1">
+        {/* Sajid Academy Views */}
+        <nav aria-label="Academy Views" className="flex flex-col gap-1">
           {!collapsed && (
-            <div className="px-2 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--zeela-text-muted)]">
-              Modules
+            <div className="px-2 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--zeela-gold)]">
+              Sajid Academy
             </div>
           )}
-          {PRIMARY_ITEMS.map((item) => {
+          {ACADEMY_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeView === item.id;
             return (
@@ -79,7 +108,7 @@ export const CollapsibleSidebar: React.FC<CollapsibleSidebarProps> = ({
                 title={item.label}
                 aria-label={item.label}
                 aria-current={active ? 'page' : undefined}
-                className={`flex h-9 items-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zeela-accent-solid)] ${
+                className={`flex h-8.5 items-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zeela-accent-solid)] ${
                   collapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5'
                 } ${
                   active
@@ -89,7 +118,45 @@ export const CollapsibleSidebar: React.FC<CollapsibleSidebarProps> = ({
               >
                 <Icon className="h-4 w-4 shrink-0" />
                 {!collapsed && (
-                  <span className="truncate text-[13px]">{item.label}</span>
+                  <span className="truncate text-[12.5px]">{item.label}</span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* ZEELA Tools */}
+        <nav
+          aria-label="ZEELA Tools"
+          className="flex flex-col gap-1 border-t border-[var(--zeela-border)] pt-3"
+        >
+          {!collapsed && (
+            <div className="px-2 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--zeela-text-muted)]">
+              ZEELA Tools
+            </div>
+          )}
+          {ZEELA_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeView === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSelectView(item.id)}
+                title={item.label}
+                aria-label={item.label}
+                aria-current={active ? 'page' : undefined}
+                className={`flex h-8.5 items-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zeela-accent-solid)] ${
+                  collapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5'
+                } ${
+                  active
+                    ? 'bg-[var(--zeela-accent-soft)] text-[var(--zeela-accent)] font-semibold'
+                    : 'text-[var(--zeela-text-secondary)] hover:bg-[var(--zeela-surface-elevated)] hover:text-[var(--zeela-text)]'
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                {!collapsed && (
+                  <span className="truncate text-[12.5px]">{item.label}</span>
                 )}
               </button>
             );
@@ -121,7 +188,7 @@ export const CollapsibleSidebar: React.FC<CollapsibleSidebarProps> = ({
                   title={opt.label}
                   aria-label={opt.label}
                   aria-pressed={active}
-                  className={`flex h-9 items-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zeela-accent-solid)] ${
+                  className={`flex h-8.5 items-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zeela-accent-solid)] ${
                     collapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5'
                   } ${
                     active
@@ -131,7 +198,7 @@ export const CollapsibleSidebar: React.FC<CollapsibleSidebarProps> = ({
                 >
                   <Icon className="h-4 w-4 shrink-0" />
                   {!collapsed && (
-                    <span className="truncate text-[12.5px]">{opt.label}</span>
+                    <span className="truncate text-[12px]">{opt.label}</span>
                   )}
                 </button>
               );
@@ -149,7 +216,7 @@ export const CollapsibleSidebar: React.FC<CollapsibleSidebarProps> = ({
                 title="Watchlist & Studies"
                 aria-label="Open Watchlist Panel"
                 aria-pressed={showInspector && activeInspectorTab === 'watchlist'}
-                className={`flex h-9 items-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zeela-accent-solid)] ${
+                className={`flex h-8.5 items-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zeela-accent-solid)] ${
                   collapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5'
                 } ${
                   showInspector && activeInspectorTab === 'watchlist'
@@ -158,7 +225,7 @@ export const CollapsibleSidebar: React.FC<CollapsibleSidebarProps> = ({
                 }`}
               >
                 <LayoutList className="h-4 w-4 shrink-0" />
-                {!collapsed && <span className="truncate text-[12.5px]">Watchlist</span>}
+                {!collapsed && <span className="truncate text-[12px]">Watchlist</span>}
               </button>
 
               <button
@@ -167,7 +234,7 @@ export const CollapsibleSidebar: React.FC<CollapsibleSidebarProps> = ({
                 title="Market Overview"
                 aria-label="Open Market Overview Panel"
                 aria-pressed={showInspector && activeInspectorTab === 'overview'}
-                className={`flex h-9 items-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zeela-accent-solid)] ${
+                className={`flex h-8.5 items-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zeela-accent-solid)] ${
                   collapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5'
                 } ${
                   showInspector && activeInspectorTab === 'overview'
@@ -176,7 +243,7 @@ export const CollapsibleSidebar: React.FC<CollapsibleSidebarProps> = ({
                 }`}
               >
                 <Activity className="h-4 w-4 shrink-0" />
-                {!collapsed && <span className="truncate text-[12.5px]">Overview</span>}
+                {!collapsed && <span className="truncate text-[12px]">Overview</span>}
               </button>
 
               <button
@@ -185,7 +252,7 @@ export const CollapsibleSidebar: React.FC<CollapsibleSidebarProps> = ({
                 title="Toggle Activity Drawer"
                 aria-label="Toggle Bottom Activity Drawer"
                 aria-pressed={activityOpen}
-                className={`flex h-9 items-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zeela-accent-solid)] ${
+                className={`flex h-8.5 items-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zeela-accent-solid)] ${
                   collapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5'
                 } ${
                   activityOpen
@@ -194,7 +261,7 @@ export const CollapsibleSidebar: React.FC<CollapsibleSidebarProps> = ({
                 }`}
               >
                 <PanelBottom className="h-4 w-4 shrink-0" />
-                {!collapsed && <span className="truncate text-[12.5px]">Activity Drawer</span>}
+                {!collapsed && <span className="truncate text-[12px]">Activity Drawer</span>}
               </button>
             </div>
           </div>
@@ -202,10 +269,12 @@ export const CollapsibleSidebar: React.FC<CollapsibleSidebarProps> = ({
       </div>
 
       {!collapsed && (
-        <div className="rounded-xl border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/55 p-2.5 text-[11px] text-[var(--zeela-text-secondary)]">
-          <div className="font-semibold text-[var(--zeela-text)]">Design Kit Mode</div>
+        <div className="mt-4 rounded-xl border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/55 p-2.5 text-[11px] text-[var(--zeela-text-secondary)]">
+          <div className="font-semibold text-[var(--zeela-text)]">
+            Role: {activeRole.toUpperCase()} (Demo)
+          </div>
           <div className="mt-0.5 leading-snug text-[var(--zeela-text-muted)]">
-            Reusable UI shell · Execution locked OFF
+            Offline preview · No network sync
           </div>
         </div>
       )}

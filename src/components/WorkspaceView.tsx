@@ -77,6 +77,7 @@ interface WorkspaceViewProps {
   onClearDrawingsForStudy: (studyId: string) => void;
   showProjectedScenario: boolean;
   onToggleProjectedScenario: () => void;
+  studentMode?: boolean;
 }
 
 function renderSessionTitle(shortSessionName: string) {
@@ -136,6 +137,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
   onClearDrawingsForStudy,
   showProjectedScenario,
   onToggleProjectedScenario,
+  studentMode = false,
 }) => {
   const [showLayers, setShowLayers] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
@@ -474,6 +476,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
                       compactPane={!isPrimary}
                       paneTitle={pane.label}
                       isFocusedPane={isPrimary}
+                      studentMode={studentMode}
                       onFocusPane={
                         !isPrimary
                           ? () => {
@@ -501,6 +504,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
                     setup={activeStudy.simulatedSetup}
                     visibleState={visibleState}
                     timeframe={timeframe}
+                    studentMode={studentMode}
                   />
                 </div>
               )}

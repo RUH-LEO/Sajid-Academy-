@@ -1,87 +1,46 @@
-# ZEELA — The Signature Edition
+# Sajid Academy — Offline Teacher Preview (ZEELA Replay Remix)
 
-**ZEELA — The Signature Edition** is an interactive, client-side XAUUSD (Gold / US Dollar) market structure replay and research workspace designed around two bespoke visual themes: **Imperial Blue** (midnight navy & champagne gold) and **Royal Pearl** (porcelain white & burnished bronze).
+**Sajid Academy** is an offline, teacher-ready interactive preview built on **ZEELA — The Signature Edition**. It preserves ZEELA's midnight navy & gold palette, 4 themes, non-spoiler candlestick replay (`15m` / `1H`), drawings, structure inspector, sample rulebook, and journal while adding a complete **Student → Live Classroom → Urdu Board Tutor → Teacher Studio → Admin** preview walkthrough.
 
-This offline application requires **no API keys, no server runtime, and no broker connection**. Execution controls (`Build`, `Backtest`, `Paper`, `Live`) remain permanently locked off.
+> **Demo & Offline Guarantee**: No API keys, no external network calls, no account creation, no file uploads, no voice cloning, no payment collection, and no live broker execution are wired in this preview. All lessons, student records, rules (`Sample · Not approved`), and chart histories are synthetic fixtures stored locally in your browser.
 
 ---
 
-## Quick Start & Commands
+## Quick Start (Offline Preview)
 
-- **Tested Runtime**: Node.js `v22.23.5` (requires Node `>= 20.0.0`) and npm `10.9.9`.
+- **Tested Runtime**: Node.js `v22+` (requires Node `>= 20.0.0`)
+- **Required Env Vars**: **None** (zero API keys needed — see `.env.example`)
 
 ```bash
-# Clean install from lockfile
+# 1. Install dependencies
 npm ci
 
-# Start local development server on port 3000
+# 2. Start the offline preview server on port 3000
 npm run dev
 
-# TypeScript type-check
-npm run lint
-
-# Run unit tests (node:test via tsx)
+# 3. Run unit tests (node:test via tsx)
 npm test
 
-# Build production bundle into dist/
+# 4. Run TypeScript type-check
+npm run lint
+
+# 5. Build production bundle into dist/
 npm run build
-
-# Preview production bundle locally
-npm run preview
 ```
 
----
-
-## Data Provenance & Research Boundaries
-
-- **Simulated Studies (`src/data/studies.ts`)**: All six studies (`ZLA-01` through `ZLA-06`) and their 96-bar `15m` candle histories, `P1–P3` structure nodes, chart markings, and `SimulatedSetup` risk/reward figures are **synthetic demonstration data**. They exist to demonstrate non-spoiler replay mechanics (`getVisibleStudyState`) and must not be interpreted as historical market records, verified trade results, or investment signals.
-- **Demo Rulebook (`src/data/rulebook.ts`)**: The seven `ZR-01` through `ZR-07` entries illustrate how ZEELA separates `CONFIRMED`, `DRAFT`, and `UNRESOLVED` criteria. They are demo examples kept strictly separate from verified v002 research registers and live execution policy.
-- **Lisbon Timezone Formatting (`src/utils/replayEngine.ts`)**: All replay timestamps format in `Europe/Lisbon` with dynamic seasonal offset awareness (`WET` in winter, `WEST` in summer).
-- **Browser-Local Storage (`src/utils/storage.ts`)**: User preferences, layer presets, study bookmarks, and journal notes persist strictly in `window.localStorage` under `zeela.signature.*.v1` keys. Clearing browser storage removes user notes unless exported via **Preferences → Export Journal JSON**.
+For the full teacher review & launch checklist, see [`TEACHER_HANDOFF.md`](./TEACHER_HANDOFF.md).
 
 ---
 
-## Reusing ZEELA Components & Tokens
+## Key Capabilities & Safeguards
 
-All core visual primitives live in clean, modular TypeScript files with zero dependency on AI Studio runtime paths:
-
-- **Color & Font Tokens (`src/styles/tokens.ts` & `src/index.css`)**: Import `THEME_PALETTES` (`dark` / `light`) and `FONT_STACKS` (`Newsreader`, `DM Sans`, `IBM Plex Mono`) to share exact colors across React DOM, Canvas renderers, and SVG previews.
-- **Geometric Emblem (`src/components/ZeelaEmblem.tsx`)**: Renders the custom vector Z mark (`viewBox="0 0 40 40"`), inheriting CSS `currentColor` for seamless gold/bronze theme switching.
-- **Etched Panorama (`src/components/EtchedPanorama.tsx`)**: Deterministic DPR-aware HTML5 `<canvas>` backdrop (`mode="dark" | "light"`) that redraws only on theme change or debounced `ResizeObserver` events.
-- **Candlestick Replay Chart (`src/components/ZeelaCandlestickChart.tsx`)**: Responsive `ResizeObserver`-driven candlestick viewport with `1H` / `15m` aggregation, collision-resolved overlays, `P1–P3` candle pin synchronization, zoom/pan, and integrated replay transport dock.
-
----
-
-## Project Structure
-
-```text
-src/
-├── App.tsx                       # Root state, replay loop, and view routing
-├── index.css                     # Tailwind v4 tokens, @custom-variant dark, scrubber styles
-├── styles/tokens.ts              # Shared THEME_PALETTES & FONT_STACKS
-├── types/zeela.ts                # Core TypeScript domain models
-├── data/
-│   ├── studies.ts                # 6 deterministic simulated XAUUSD studies (96x 15m bars each)
-│   └── rulebook.ts               # 7 illustrative demo rulebook entries (ZR-01..ZR-07)
-├── utils/
-│   ├── replayEngine.ts           # Non-spoiler replay slicer, H1 aggregator, Lisbon formatter, label resolver
-│   ├── replayEngine.test.ts      # node:test suite for replay & formatting logic
-│   ├── storage.ts                # localStorage persistence (zeela.signature.*.v1)
-│   └── storage.test.ts           # node:test suite for storage defaults & bookmarks
-└── components/
-    ├── PanoramicHeader.tsx       # 56px navigation header
-    ├── EtchedPanorama.tsx        # Etched mountain ridge & sun canvas
-    ├── ZeelaEmblem.tsx           # Original ZEELA geometric mark
-    ├── WorkspaceView.tsx         # Panorama study header + 2-surface replay workspace
-    ├── ZeelaCandlestickChart.tsx # Canvas candlestick plot, header & transport dock
-    ├── LayerControlsPanel.tsx    # 4 display presets + individual overlay toggles
-    ├── AnalysisPanel.tsx         # Connected P1-P3 Structure map + evidence disclosure
-    ├── ResearchSetupCard.tsx     # Simulated setup R:R & sizing breakdown
-    ├── StudyLibraryView.tsx      # 6 simulated studies with theme-aware mini-charts
-    ├── RulebookView.tsx          # Searchable demo rule governance register
-    ├── JournalView.tsx           # Candle-anchored research notes CRUD
-    ├── SettingsView.tsx          # Preferences, theme selector, JSON export & reset
-    ├── DesignSystemView.tsx      # Live token, typography & component reference
-    ├── MobileBottomNav.tsx       # Safe-area mobile navigation bar
-    └── IntroSplash.tsx           # First-launch skippable emblem intro
-```
+1. **Student Flow**: `Student Home` → `Course Library` → `Lesson & Replay` → `Blind Practice` → `Progress`.
+   - Reuses `src/data/studies.ts` (`ZLA-01`) and `src/utils/replayEngine.ts`.
+   - Separates **Source candle**, **Confirmation candle**, **Timeframe**, and **"Why this mark?"** inside the Structure Inspector.
+   - Visually distinguishes **Scenario** (hypothetical), **Touch** (unconfirmed probe), **Confirmed event**, and **Simulated fill** (study example).
+   - Unfinished `1H` bars render with a dashed gold outline labeled `H1 forming (partial)` and are never treated as confirmed closes.
+   - Blind-marking practice locks replay & answer keys at Bar 48 until submission (demo keys are synthetic; production apps must gate answer keys server-side).
+2. **Live Classroom**: Stores class times in UTC and displays **Africa/Johannesburg (SAST)** alongside the viewer's local timezone. Plans for **200 enrolled seats** (explicitly distinct from 200 simultaneous live attendees). Meet link, recording, and attendance show `Not configured`.
+3. **Urdu Board Tutor**: Visual SVG board with animated pointer, **Urdu RTL** captions, English + Roman Urdu text fallback, Play/Pause/Repeat controls, optional browser speech preview toggle (default OFF, zero mic/voice cloning), and scripted Q&A returning `"Ask the teacher"` when chart evidence is missing or pre-cutoff.
+4. **Teacher Studio**: Local draft authoring with visibly disabled media/chart/voice upload controls, 3 required permission checkboxes, `Draft → Review → Approved → Preview Published` workflow, and an embedded `"How to run your first class"` guide.
+5. **Admin & Storage Isolation**: Clearly marked UI-only role switch (`Student` / `Teacher` / `Admin`), fictional sample cohort roster, invite-preview screen, approval log, and production-readiness checklist. Academy state is stored under `sajid.academy.state.v1`, keeping existing `zeela.signature.*.v1` journal notes and drawings preserved during an Academy demo reset.

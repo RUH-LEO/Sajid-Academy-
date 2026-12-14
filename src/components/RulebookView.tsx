@@ -55,13 +55,13 @@ export const RulebookView: React.FC<RulebookViewProps> = ({ onOpenStudy }) => {
       <div className="flex flex-col gap-4 border-b border-[var(--zeela-border)] pb-6 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="font-mono-tabular text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--zeela-gold)]">
-            Demo Classification Reference
+            Sample · Not approved · Illustrative Reference Only
           </p>
           <h1 className="mt-1 font-editorial text-3xl font-medium text-[var(--zeela-text)] text-balance">
-            ZEELA Rulebook
+            Sample Rulebook (Not Sajid&apos;s Confirmed Rules)
           </h1>
           <p className="mt-1 max-w-2xl text-[14px] text-[var(--zeela-text-secondary)]">
-            Illustrative demo rules demonstrating separation between CONFIRMED criteria, working DRAFT hypotheses, and UNRESOLVED edge cases. Kept strictly separate from verified v002 research registers and live execution policy.
+            Illustrative demo rules demonstrating separation between CONFIRMED criteria, working DRAFT hypotheses, and UNRESOLVED edge cases. All bundled entries are Sample · Not approved and remain unverified pending teacher review.
           </p>
         </div>
 
@@ -151,6 +151,10 @@ export const RulebookView: React.FC<RulebookViewProps> = ({ onOpenStudy }) => {
                       {rule.code}
                     </span>
                     <span aria-hidden="true">·</span>
+                    <span className="font-mono-tabular text-[var(--zeela-gold)]">
+                      Sample · Not approved
+                    </span>
+                    <span aria-hidden="true">·</span>
                     <span>{rule.sourceLabel}</span>
                     <span aria-hidden="true">·</span>
                     <span className="font-mono-tabular">{rule.scope}</span>
@@ -163,7 +167,7 @@ export const RulebookView: React.FC<RulebookViewProps> = ({ onOpenStudy }) => {
                     style={{ color: statusColor }}
                   >
                     {statusIcon}
-                    <span className="font-mono-tabular tracking-wide">{rule.status}</span>
+                    <span className="font-mono-tabular tracking-wide">{rule.status} (Sample)</span>
                   </div>
                 </div>
 

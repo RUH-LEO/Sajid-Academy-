@@ -78,6 +78,9 @@ interface ZeelaCandlestickChartProps {
   paneTitle?: string;
   isFocusedPane?: boolean;
   onFocusPane?: () => void;
+  maxAllowed15mIndex?: number;
+  cutoffNotice?: string;
+  studentMode?: boolean;
 }
 
 interface ViewWindow {
@@ -133,6 +136,9 @@ export const ZeelaCandlestickChart: React.FC<ZeelaCandlestickChartProps> = ({
   paneTitle,
   isFocusedPane = true,
   onFocusPane,
+  maxAllowed15mIndex,
+  cutoffNotice,
+  studentMode = false,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -567,7 +573,7 @@ export const ZeelaCandlestickChart: React.FC<ZeelaCandlestickChartProps> = ({
 
       ctx.save();
       if (isPartialBar) {
-        ctx.globalAlpha = 0.72;
+        ctx.globalAlpha = 0.55;
       }
 
       // Fine wick
@@ -578,9 +584,16 @@ export const ZeelaCandlestickChart: React.FC<ZeelaCandlestickChartProps> = ({
       ctx.lineTo(x, yLow);
       ctx.stroke();
 
-      // Clean body
+      // Clean body (dashed outline if forming partial H1 bar)
       ctx.fillStyle = color;
       ctx.fillRect(x - candleW / 2, bodyTop, candleW, bodyH);
+      if (isPartialBar) {
+        ctx.globalAlpha = 0.95;
+        ctx.strokeStyle = palette.gold;
+        ctx.setLineDash([2, 2]);
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x - candleW / 2 - 0.5, bodyTop - 0.5, candleW + 1, bodyH + 1);
+      }
       ctx.restore();
 
       reservedZones.push({
@@ -638,36 +651,47 @@ export const ZeelaCandlestickChart: React.FC<ZeelaCandlestickChartProps> = ({
           6
         );
       } else if (m.kind === 'SWEEP') {
+        // Touch / probe event: dotted line + hollow diamond marker
         ctx.save();
-        ctx.strokeStyle = palette.textSecondary;
-        ctx.globalAlpha = 0.72;
+        ctx.strokeStyle = palette.gold;
+        ctx.globalAlpha = 0.78;
         ctx.setLineDash([3, 3]);
-        ctx.lineWidth = 1.1;
+        ctx.lineWidth = 1.15;
         ctx.beginPath();
         ctx.moveTo(x1, y);
         ctx.lineTo(x2, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = palette.surface;
+        ctx.beginPath();
+        ctx.moveTo(x2, y - 4);
+        ctx.lineTo(x2 + 4, y);
+        ctx.lineTo(x2, y + 4);
+        ctx.lineTo(x2 - 4, y);
+        ctx.closePath();
+        ctx.fill();
         ctx.stroke();
         ctx.restore();
         addLabel(
           m.id,
           x1 + (x2 - x1) * 0.36,
-          y - 9,
-          'Sweep',
-          palette.textSecondary,
-          palette.borderStrong,
+          y - 10,
+          'Touch · Sweep',
+          palette.gold,
+          palette.gold,
           8,
           false
         );
       } else if (m.kind === 'MSS') {
         ctx.save();
         ctx.strokeStyle = palette.mss;
-        ctx.lineWidth = 1.4;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(x1, y);
         ctx.lineTo(x2, y);
         ctx.stroke();
         ctx.restore();
-        addLabel(m.id, x1 + (x2 - x1) * 0.4, y + 12, 'MSS', palette.mss, palette.mss, 8);
+        addLabel(m.id, x1 + (x2 - x1) * 0.4, y + 12, 'Confirmed · MSS', palette.mss, palette.mss, 8);
       } else if (m.kind === 'BOS') {
         ctx.save();
         ctx.strokeStyle = palette.bos;
@@ -678,12 +702,13 @@ export const ZeelaCandlestickChart: React.FC<ZeelaCandlestickChartProps> = ({
         ctx.lineTo(x2, y);
         ctx.stroke();
         ctx.restore();
-        addLabel(m.id, (x1 + x2) / 2, y - 12, 'BOS', palette.bos, palette.bos, 7);
+        addLabel(m.id, (x1 + x2) / 2, y - 12, 'Confirmed · BOS', palette.bos, palette.bos, 7);
       } else if (m.kind === 'TP' || m.kind === 'SL') {
         const isTp = m.kind === 'TP';
         const lineColor = isTp ? palette.mint : palette.coral;
         ctx.save();
         ctx.strokeStyle = lineColor;
+        ctx.globalAlpha = studentMode ? 0.55 : 0.9;
         ctx.setLineDash(isTp ? [6, 4] : [3, 4]);
         ctx.lineWidth = 1.25;
         ctx.beginPath();
@@ -693,39 +718,38 @@ export const ZeelaCandlestickChart: React.FC<ZeelaCandlestickChartProps> = ({
         ctx.restore();
         addLabel(
           m.id,
-          Math.min(rightEdgeX - 42, Math.max(x2 - 20, x1 + 42)),
+          Math.min(rightEdgeX - 48, Math.max(x2 - 20, x1 + 48)),
           y + (isTp ? -12 : 12),
-          `${m.kind} ${formatPrice(m.price)}`,
+          `Sim ${m.kind} ${formatPrice(m.price)}`,
           lineColor,
           lineColor,
           9
         );
       } else if (m.kind === 'BUY' || m.kind === 'SELL') {
         const isBuy = m.kind === 'BUY';
-        const sigColor = isBuy ? palette.mint : palette.coral;
+        const sigColor = studentMode
+          ? palette.textSecondary
+          : isBuy
+          ? palette.mint
+          : palette.coral;
         const markerY = isBuy ? y + 12 : y - 12;
 
+        // Simulated fill uses a distinct double-ring square marker so it never mimics confirmed structure points
         ctx.save();
-        ctx.fillStyle = sigColor;
-        ctx.beginPath();
-        if (isBuy) {
-          ctx.moveTo(x1, markerY - 5);
-          ctx.lineTo(x1 - 4.5, markerY + 4);
-          ctx.lineTo(x1 + 4.5, markerY + 4);
-        } else {
-          ctx.moveTo(x1, markerY + 5);
-          ctx.lineTo(x1 - 4.5, markerY - 4);
-          ctx.lineTo(x1 + 4.5, markerY - 4);
-        }
-        ctx.closePath();
-        ctx.fill();
+        ctx.strokeStyle = sigColor;
+        ctx.fillStyle = palette.surface;
+        ctx.lineWidth = 1.3;
+        ctx.fillRect(x1 - 4.5, markerY - 4.5, 9, 9);
+        ctx.strokeRect(x1 - 4.5, markerY - 4.5, 9, 9);
         ctx.restore();
 
         addLabel(
           m.id,
-          x1 + 26,
+          x1 + 36,
           isBuy ? markerY + 14 : markerY - 14,
-          isBuy ? '▲ BUY' : '▼ SELL',
+          studentMode
+            ? `Study · ${isBuy ? 'Bullish' : 'Bearish'} Fill`
+            : `Sim · ${isBuy ? 'BUY' : 'SELL'}`,
           sigColor,
           sigColor,
           10
@@ -1320,8 +1344,11 @@ export const ZeelaCandlestickChart: React.FC<ZeelaCandlestickChartProps> = ({
                 </span>
               )}
               {visibleState.isPartialH1Candle && (
-                <span className="font-mono-tabular text-[11px] text-[var(--zeela-gold)] whitespace-nowrap shrink-0">
-                  · H1 forming
+                <span
+                  data-testid="partial-h1-badge"
+                  className="font-mono-tabular text-[11px] text-[var(--zeela-gold)] whitespace-nowrap shrink-0"
+                >
+                  · H1 forming (partial — not a confirmed close)
                 </span>
               )}
             </div>
@@ -1668,11 +1695,13 @@ export const ZeelaCandlestickChart: React.FC<ZeelaCandlestickChartProps> = ({
 
           <button
             type="button"
-            onClick={() =>
-              onChangeReplayIndex(
-                Math.min(max15mIndex, replay15mIndex + stepDelta)
-              )
-            }
+            onClick={() => {
+              const cap =
+                maxAllowed15mIndex !== undefined
+                  ? Math.min(max15mIndex, maxAllowed15mIndex)
+                  : max15mIndex;
+              onChangeReplayIndex(Math.min(cap, replay15mIndex + stepDelta));
+            }}
             title="Step forward (Right Arrow)"
             aria-label="Step Forward"
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--zeela-text-secondary)] transition-colors hover:bg-[var(--zeela-surface-elevated)] hover:text-[var(--zeela-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zeela-accent-solid)]"
@@ -1681,7 +1710,7 @@ export const ZeelaCandlestickChart: React.FC<ZeelaCandlestickChartProps> = ({
           </button>
         </div>
 
-        <div className="flex min-w-0 flex-1 items-center">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           <label htmlFor="replay-timeline" className="sr-only">
             Replay Timeline Position
           </label>
@@ -1689,11 +1718,23 @@ export const ZeelaCandlestickChart: React.FC<ZeelaCandlestickChartProps> = ({
             id="replay-timeline"
             type="range"
             min={REPLAY_MIN_INDEX}
-            max={max15mIndex}
-            value={replay15mIndex}
+            max={
+              maxAllowed15mIndex !== undefined
+                ? Math.min(max15mIndex, maxAllowed15mIndex)
+                : max15mIndex
+            }
+            value={Math.min(
+              replay15mIndex,
+              maxAllowed15mIndex !== undefined ? maxAllowed15mIndex : max15mIndex
+            )}
             onChange={(e) => onChangeReplayIndex(Number(e.target.value))}
             className="zeela-scrubber w-full"
           />
+          {cutoffNotice && (
+            <span className="hidden xl:inline font-mono-tabular text-[10.5px] text-[var(--zeela-gold)] whitespace-nowrap shrink-0">
+              {cutoffNotice}
+            </span>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-2.5">
@@ -1704,7 +1745,10 @@ export const ZeelaCandlestickChart: React.FC<ZeelaCandlestickChartProps> = ({
             <strong className="font-semibold text-[var(--zeela-text)]">
               {replay15mIndex + 1}
             </strong>{' '}
-            / {max15mIndex + 1}
+            /{' '}
+            {maxAllowed15mIndex !== undefined
+              ? `${Math.min(max15mIndex, maxAllowed15mIndex) + 1} cutoff`
+              : max15mIndex + 1}
           </span>
 
           <button

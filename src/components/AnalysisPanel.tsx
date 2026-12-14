@@ -23,6 +23,7 @@ interface AnalysisPanelProps {
   onCollapse?: () => void;
   isMobileSheet?: boolean;
   embedded?: boolean;
+  defaultWhyOpen?: boolean;
 }
 
 export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
@@ -37,8 +38,9 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
   onCollapse,
   isMobileSheet = false,
   embedded = false,
+  defaultWhyOpen = false,
 }) => {
-  const [showWhy, setShowWhy] = useState(false);
+  const [showWhy, setShowWhy] = useState(defaultWhyOpen);
 
   const unlockedPoints = visibleState.visiblePoints;
   const activePoint =
@@ -50,8 +52,10 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
   useEffect(() => {
     if (!activePoint) {
       setShowWhy(false);
+    } else if (defaultWhyOpen) {
+      setShowWhy(true);
     }
-  }, [activePoint]);
+  }, [activePoint, defaultWhyOpen]);
 
   const activeCandle = activePoint
     ? study.candles15m[activePoint.candle15mIndex]
@@ -59,6 +63,15 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
   const confirmCandle = activePoint
     ? study.candles15m[activePoint.confirmation15mIndex]
     : null;
+  const isConfirmedAtCursor =
+    activePoint !== null &&
+    visibleState.currentCandle.index >= activePoint.confirmation15mIndex;
+  const pointEventKind =
+    activePoint?.id === 'P1'
+      ? 'Touch / Sweep'
+      : isConfirmedAtCursor
+      ? 'Confirmed event'
+      : 'Touch (awaiting close)';
 
   return (
     <aside
@@ -79,7 +92,9 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
               Structure map
             </h2>
             <p className="mt-1 text-[12px] text-[var(--zeela-text-secondary)]">
-              <span className="font-mono-tabular">{timeframe === 'H1' ? '1H' : '15m'}</span>
+              <span className="font-mono-tabular">
+                {timeframe === 'H1' ? '1H' : '15m'}
+              </span>
               <span aria-hidden="true" className="mx-1.5">
                 ·
               </span>
@@ -106,8 +121,28 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
           )}
         </div>
 
+        {/* Distinct Event Grammar Legend */}
+        <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-xl border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/45 p-2 text-[10.5px]">
+          <div className="flex items-center gap-1.5 text-[var(--zeela-text-secondary)]">
+            <span className="inline-block h-2 w-2 rounded-full border border-dashed border-[var(--zeela-accent)]" />
+            <span>Scenario · Hypothetical</span>
+          </div>
+          <div className="flex items-center gap-1.5 text-[var(--zeela-text-secondary)]">
+            <span className="inline-block h-2 w-2 rotate-45 border border-[var(--zeela-gold)]" />
+            <span>Touch · Probe</span>
+          </div>
+          <div className="flex items-center gap-1.5 text-[var(--zeela-text-secondary)]">
+            <span className="inline-block h-2 w-2 rounded-full bg-[var(--zeela-mint)]" />
+            <span>Confirmed · Closed</span>
+          </div>
+          <div className="flex items-center gap-1.5 text-[var(--zeela-text-secondary)]">
+            <span className="inline-block h-2 w-2 bg-[var(--zeela-coral)]" />
+            <span>Simulated fill · Study</span>
+          </div>
+        </div>
+
         {/* Connected P1 -> P2 -> P3 Timeline */}
-        <div className="relative mt-5 flex flex-col gap-3">
+        <div className="relative mt-4 flex flex-col gap-3">
           <div
             aria-hidden="true"
             className="absolute left-[17px] top-[18px] bottom-[18px] w-px border-l border-dashed border-[var(--zeela-border-strong)]"
@@ -178,7 +213,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
                       {pt.shortMeaning}
                     </div>
                     <div className="font-mono-tabular text-[11.5px] text-[var(--zeela-text-secondary)]">
-                      {shortTime}
+                      Bar {pt.candle15mIndex + 1} · {shortTime}
                     </div>
                   </div>
                 </div>
@@ -194,19 +229,19 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
           })}
         </div>
 
-        {/* Single Expanded Observation Block */}
-        <div className="mt-5 border-t border-[var(--zeela-border)] pt-4">
+        {/* Single Expanded Observation Block with Explicit Source/Confirmation/Timeframe/Why */}
+        <div className="mt-4 border-t border-[var(--zeela-border)] pt-4">
           {activePoint ? (
             <div>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--zeela-gold)]">
-                  {activePoint.id} &nbsp;/&nbsp; STUDY NOTE
+                  {activePoint.id} &nbsp;/&nbsp; {pointEventKind}
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowWhy((v) => !v)}
                   aria-expanded={showWhy}
-                  className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--zeela-text-secondary)] transition-colors hover:text-[var(--zeela-text)]"
+                  className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--zeela-accent)] transition-colors hover:underline"
                 >
                   <span>Why this mark?</span>
                   {showWhy ? (
@@ -217,39 +252,72 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
                 </button>
               </div>
 
-              <p className="mt-2.5 text-[13px] leading-relaxed text-[var(--zeela-text)]/90">
+              <p className="mt-2 text-[13px] leading-relaxed text-[var(--zeela-text)]/90">
                 {activePoint.description}
               </p>
 
+              {/* Separated Metadata Grid: Source Candle, Confirmation Candle, Timeframe */}
+              <dl className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/40 p-2.5 text-[11.5px]">
+                <div>
+                  <dt className="text-[10.5px] uppercase tracking-wider text-[var(--zeela-text-muted)]">
+                    Source candle
+                  </dt>
+                  <dd className="mt-0.5 font-mono-tabular font-medium text-[var(--zeela-text)]">
+                    {activeCandle
+                      ? `Bar ${activePoint.candle15mIndex + 1} · ${formatLisbonTimestamp(
+                          activeCandle.timestampMs,
+                          { includeDate: false }
+                        )}`
+                      : '—'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[10.5px] uppercase tracking-wider text-[var(--zeela-text-muted)]">
+                    Confirmation candle
+                  </dt>
+                  <dd className="mt-0.5 font-mono-tabular font-medium text-[var(--zeela-text)]">
+                    {confirmCandle
+                      ? isConfirmedAtCursor
+                        ? `Bar ${activePoint.confirmation15mIndex + 1} · ${formatLisbonTimestamp(
+                            confirmCandle.timestampMs,
+                            { includeDate: false }
+                          )}`
+                        : 'Pending close'
+                      : '—'}
+                  </dd>
+                </div>
+                <div className="col-span-2 border-t border-[var(--zeela-border)] pt-2">
+                  <dt className="text-[10.5px] uppercase tracking-wider text-[var(--zeela-text-muted)]">
+                    Timeframe & bar status
+                  </dt>
+                  <dd className="mt-0.5 font-mono-tabular text-[var(--zeela-text-secondary)]">
+                    {timeframe === 'H1' ? '1H aggregated from 15m' : '15m base resolution'}
+                    {visibleState.isPartialH1Candle
+                      ? ' · H1 forming (partial — never a confirmed close)'
+                      : ''}
+                  </dd>
+                </div>
+              </dl>
+
               {showWhy && (
                 <div className="mt-3 rounded-xl border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/65 p-3 text-[11.5px]">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono-tabular text-[10.5px] uppercase tracking-wider text-[var(--zeela-text-secondary)]">
-                      Chart event
+                      Why this mark?
                     </span>
-                    <span className="font-mono-tabular text-[10.5px] font-semibold text-[var(--zeela-accent)]">
-                      Demo rule {activePoint.demoRuleCode} ({activePoint.demoRuleStatus})
+                    <span className="font-mono-tabular text-[10.5px] font-semibold text-[var(--zeela-gold)]">
+                      {activePoint.demoRuleCode} · Sample · Not approved
                     </span>
                   </div>
                   <p className="mt-1.5 leading-relaxed text-[var(--zeela-text-secondary)]">
                     {activePoint.evidenceSummary}
                   </p>
-                  {activeCandle && confirmCandle && (
-                    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 font-mono-tabular text-[10.5px] text-[var(--zeela-text-muted)]">
-                      <span>
-                        Printed {formatLisbonTimestamp(activeCandle.timestampMs, { includeDate: false })}
-                      </span>
-                      <span>
-                        Confirmed {formatLisbonTimestamp(confirmCandle.timestampMs, { includeDate: false })}
-                      </span>
-                    </div>
-                  )}
                   <button
                     type="button"
                     onClick={onOpenRulebook}
                     className="mt-2 text-[11px] font-medium text-[var(--zeela-accent)] hover:underline"
                   >
-                    Inspect demo rulebook →
+                    Inspect sample rulebook →
                   </button>
                 </div>
               )}
@@ -259,7 +327,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
                 onClick={() => onJumpToCandle(activePoint.candle15mIndex)}
                 className="mt-3 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--zeela-accent)] transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zeela-accent-solid)]"
               >
-                <span>Review candle</span>
+                <span>Review source candle</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>

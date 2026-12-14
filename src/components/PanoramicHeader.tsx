@@ -2,20 +2,26 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Bell,
   BookOpen,
+  CalendarClock,
   CandlestickChart,
   Check,
   CheckCheck,
   ChevronDown,
+  GraduationCap,
+  Home,
   Layers,
-  Library,
   Lock,
-  NotebookPen,
-  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   SlidersHorizontal,
+  UserCheck,
 } from 'lucide-react';
-import { AppNotification, AppView, ThemeMode } from '../types/zeela';
+import {
+  AcademyRole,
+  AppNotification,
+  AppView,
+  ThemeMode,
+} from '../types/zeela';
 import { THEME_META_LIST } from '../styles/tokens';
 import { ZeelaEmblem } from './ZeelaEmblem';
 
@@ -25,6 +31,7 @@ interface PanoramicHeaderProps {
   theme: ThemeMode;
   onSelectTheme: (theme: ThemeMode) => void;
   brandName: string;
+  activeRole: AcademyRole;
   sidebarCollapsed: boolean;
   onToggleSidebar: () => void;
   notifications: AppNotification[];
@@ -37,11 +44,11 @@ const NAV_ITEMS: Array<{
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'workspace', label: 'Workspace', icon: CandlestickChart },
-  { id: 'library', label: 'Library', icon: Library },
-  { id: 'rulebook', label: 'Rulebook', icon: BookOpen },
-  { id: 'journal', label: 'Journal', icon: NotebookPen },
-  { id: 'design-system', label: 'Design Kit', icon: Palette },
+  { id: 'academy-home', label: 'Home', icon: Home },
+  { id: 'courses', label: 'Courses', icon: GraduationCap },
+  { id: 'lesson', label: 'Lesson', icon: BookOpen },
+  { id: 'classroom', label: 'Classroom', icon: CalendarClock },
+  { id: 'workspace', label: 'Replay', icon: CandlestickChart },
 ];
 
 export const PanoramicHeader: React.FC<PanoramicHeaderProps> = ({
@@ -50,6 +57,7 @@ export const PanoramicHeader: React.FC<PanoramicHeaderProps> = ({
   theme,
   onSelectTheme,
   brandName,
+  activeRole,
   sidebarCollapsed,
   onToggleSidebar,
   notifications,
@@ -95,9 +103,9 @@ export const PanoramicHeader: React.FC<PanoramicHeaderProps> = ({
 
   return (
     <header className="relative z-30 h-[56px] border-b border-[var(--zeela-border)] bg-[var(--zeela-surface)]/92 backdrop-blur-md">
-      <div className="flex h-full w-full items-center justify-between gap-4 px-3.5 sm:px-5 lg:px-6">
-        {/* Left: Desktop Sidebar Toggle + Configurable Brand Emblem & Wordmark */}
-        <div className="flex items-center gap-2.5 shrink-0">
+      <div className="flex h-full w-full items-center justify-between gap-2 sm:gap-3 px-2.5 sm:px-5 lg:px-6">
+        {/* Left: Desktop Sidebar Toggle + Brand + Persistent Demo Badge */}
+        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
           <button
             type="button"
             onClick={onToggleSidebar}
@@ -119,21 +127,28 @@ export const PanoramicHeader: React.FC<PanoramicHeaderProps> = ({
 
           <button
             type="button"
-            onClick={() => onSelectView('workspace')}
-            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zeela-accent-solid)]"
-            aria-label={`${brandName} Workspace Home`}
+            onClick={() => onSelectView('academy-home')}
+            className="flex min-w-0 items-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zeela-accent-solid)]"
+            aria-label={`${brandName} Home`}
           >
-            <ZeelaEmblem className="h-[26px] w-[26px] md:h-7 md:w-7 text-[var(--zeela-gold)] transition-colors duration-200" />
-            <span className="font-editorial text-[18px] font-medium tracking-[0.22em] text-[var(--zeela-text)]">
+            <ZeelaEmblem className="h-[22px] w-[22px] sm:h-[26px] sm:w-[26px] md:h-7 md:w-7 shrink-0 text-[var(--zeela-gold)] transition-colors duration-200" />
+            <span className="truncate font-editorial text-[13.5px] sm:text-[17px] font-medium tracking-[0.06em] sm:tracking-[0.14em] text-[var(--zeela-text)]">
               {brandName}
             </span>
           </button>
+
+          <span
+            title="Offline preview using synthetic demo fixtures only"
+            className="inline-flex items-center rounded-md border border-[var(--zeela-gold)]/45 bg-[var(--zeela-gold-soft)] px-1.5 sm:px-2 py-0.5 font-mono-tabular text-[9.5px] sm:text-[10.5px] font-semibold text-[var(--zeela-gold)] whitespace-nowrap shrink-0"
+          >
+            Demo · Sample data
+          </span>
         </div>
 
         {/* Center: Primary Desktop & Tablet Navigation */}
         <nav
           aria-label="Primary Navigation"
-          className="hidden md:flex h-full items-center gap-3 lg:gap-5 xl:gap-6 text-[12.5px] lg:text-[13px] font-medium"
+          className="hidden md:flex h-full items-center gap-3 lg:gap-5 text-[12.5px] lg:text-[13px] font-medium"
         >
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -143,7 +158,7 @@ export const PanoramicHeader: React.FC<PanoramicHeaderProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => onSelectView(item.id)}
-                className={`relative inline-flex h-full items-center gap-2 whitespace-nowrap shrink-0 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zeela-accent-solid)] ${
+                className={`relative inline-flex h-full items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zeela-accent-solid)] ${
                   isActive
                     ? 'text-[var(--zeela-text)] font-semibold'
                     : 'text-[var(--zeela-text-secondary)] hover:text-[var(--zeela-text)]'
@@ -168,11 +183,25 @@ export const PanoramicHeader: React.FC<PanoramicHeaderProps> = ({
           })}
         </nav>
 
-        {/* Right: Live locked indicator, Notifications Popover, 4-Theme Switcher, Preferences */}
+        {/* Right: Role Switch link, Live locked indicator, Notifications Popover, 4-Theme Switcher, Preferences */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => onSelectView('admin')}
+            title="Switch UI preview role (Student / Teacher / Admin)"
+            className={`hidden xl:inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 font-mono-tabular text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              activeView === 'admin'
+                ? 'border-[var(--zeela-accent)] bg-[var(--zeela-accent-soft)] text-[var(--zeela-accent)]'
+                : 'border-[var(--zeela-border)] text-[var(--zeela-text-secondary)] hover:text-[var(--zeela-text)]'
+            }`}
+          >
+            <UserCheck className="h-3.5 w-3.5" />
+            <span>Role: {activeRole}</span>
+          </button>
+
           <div
             title="Live broker execution and real-money order routing are permanently locked off"
-            className="hidden lg:inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--zeela-text-secondary)] whitespace-nowrap shrink-0 pr-1.5"
+            className="hidden xl:inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--zeela-text-secondary)] whitespace-nowrap shrink-0 pr-1"
           >
             <Lock className="h-3.5 w-3.5 text-[var(--zeela-text-muted)]" />
             <span>Live locked</span>
@@ -180,7 +209,7 @@ export const PanoramicHeader: React.FC<PanoramicHeaderProps> = ({
 
           <span
             aria-hidden="true"
-            className="hidden lg:inline-block h-4 w-px bg-[var(--zeela-border)]"
+            className="hidden xl:inline-block h-4 w-px bg-[var(--zeela-border)]"
           />
 
           {/* Notifications Bell Popover */}
@@ -289,11 +318,11 @@ export const PanoramicHeader: React.FC<PanoramicHeaderProps> = ({
               aria-label={`Switch theme, current ${activeThemeMeta.name}`}
               aria-expanded={themeMenuOpen}
               title={`Theme: ${activeThemeMeta.name}`}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/60 px-2.5 text-[12px] font-medium text-[var(--zeela-text)] transition-colors hover:border-[var(--zeela-border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zeela-accent-solid)] whitespace-nowrap shrink-0"
+              className="inline-flex h-8 w-8 sm:h-9 sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-[var(--zeela-border)] bg-[var(--zeela-surface-elevated)]/60 sm:px-2.5 text-[12px] font-medium text-[var(--zeela-text)] transition-colors hover:border-[var(--zeela-border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zeela-accent-solid)] whitespace-nowrap shrink-0"
             >
               <Layers className="h-3.5 w-3.5 text-[var(--zeela-accent)]" />
               <span className="hidden lg:inline">{activeThemeMeta.name}</span>
-              <ChevronDown className="h-3 w-3 text-[var(--zeela-text-muted)]" />
+              <ChevronDown className="hidden sm:inline h-3 w-3 text-[var(--zeela-text-muted)]" />
             </button>
 
             {themeMenuOpen && (
